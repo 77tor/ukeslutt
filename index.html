@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ukeslutt</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+
+<!-- VENSTREMENY (Skjules ved utskrift) -->
+    <aside class="sidebar no-print">
+      <div class="sidebar-header">
+        <h1>Ukeslutt</h1>
+        <p>Modulbasert prøvebygger & arkiv</p>
+      </div>
+
+<!-- SEKSJON 1: PRØVE-DATABASE & TRINN (Åpen som standard) -->
+      <div class="menu-section accordion-item" data-accordion="1">
+        <button type="button" class="accordion-header">
+          <span>1. Prøve-database & Mal</span>
+          <span class="accordion-icon">▼</span>
+        </button>
+        <div class="accordion-body">
+          <label for="grade-select">Trinn:</label>
+          <select id="grade-select">
+            <option value="2" selected>2. trinn</option>
+          </select>
+
+          <label for="db-select">Åpne prøve (Database / Maler):</label>
+          <select id="db-select"></select>
+
+          <div class="btn-row-3">
+            <button type="button" id="btn-new-blank" class="btn btn-success">📄 Ny prøve</button>
+            <button type="button" id="btn-open-save-modal" class="btn btn-primary">💾 Lagre</button>
+            <button type="button" id="btn-export-js" class="btn btn-secondary">📦 .js-fil</button>
+          </div>
+          <button type="button" id="btn-delete-db" class="btn btn-danger hidden" style="width: 100%; margin-top: 6px;">🗑️ Slett lagret prøve</button>
+        </div>
+      </div>
+
+      <!-- SEKSJON 2: SIDE 1 - LESING OG SKRIVING (Minimert ved oppstart) -->
+      <div class="menu-section accordion-item collapsed" data-accordion="2">
+        <button type="button" class="accordion-header">
+          <span>2. Side 1: Lesing og skriving</span>
+          <span class="accordion-icon">▶</span>
+        </button>
+        <div class="accordion-body">
+          <div class="slot-config-box">
+            <label for="slot-type-0"><strong>Oppgave 1:</strong></label>
+            <select id="slot-type-0" class="slot-type-select" data-slot="0"></select>
+            <div id="slot-controls-0" class="slot-controls"></div>
+          </div>
+
+          <div class="slot-config-box">
+            <label for="slot-type-1"><strong>Oppgave 2:</strong></label>
+            <select id="slot-type-1" class="slot-type-select" data-slot="1"></select>
+            <div id="slot-controls-1" class="slot-controls"></div>
+          </div>
+
+          <div class="slot-config-box">
+            <label for="slot-type-2"><strong>Oppgave 3:</strong></label>
+            <select id="slot-type-2" class="slot-type-select" data-slot="2"></select>
+            <div id="slot-controls-2" class="slot-controls"></div>
+          </div>
+        </div>
+      </div>
+
+<!-- SEKSJON 3: SIDE 2 - MATEMATIKK (Minimert ved oppstart) -->
+      <div class="menu-section accordion-item collapsed" data-accordion="3">
+        <button type="button" class="accordion-header">
+          <span>3. Side 2: Matematikk</span>
+          <span class="accordion-icon">▶</span>
+        </button>
+        <div class="accordion-body">
+          <label class="checkbox-row">
+            <input type="checkbox" id="toggle-page2" checked />
+            <span>Inkluder side 2 (Matematikk)</span>
+          </label>
+
+          <div class="slot-config-box">
+            <label for="math-slot-type-0"><strong>Oppgave 1:</strong></label>
+            <select id="math-slot-type-0" class="math-slot-type-select" data-mslot="0"></select>
+            <div id="math-slot-controls-0" class="slot-controls"></div>
+          </div>
+
+          <div class="slot-config-box">
+            <label for="math-slot-type-1"><strong>Oppgave 2:</strong></label>
+            <select id="math-slot-type-1" class="math-slot-type-select" data-mslot="1"></select>
+            <div id="math-slot-controls-1" class="slot-controls"></div>
+          </div>
+
+          <div class="slot-config-box">
+            <label for="math-slot-type-2"><strong>Oppgave 3:</strong></label>
+            <select id="math-slot-type-2" class="math-slot-type-select" data-mslot="2"></select>
+            <div id="math-slot-controls-2" class="slot-controls"></div>
+          </div>
+
+          <button type="button" id="btn-new-math" class="btn btn-secondary">🎲 Nye tall i alle matteoppgaver</button>
+        </div>
+      </div>
+
+<!-- SEKSJON 4: UTSKRIFT (Alltid synlig nederst) -->
+      <div class="menu-section sidebar-footer-section">
+        <h2>4. Skriv ut</h2>
+        <button type="button" id="btn-print" class="btn btn-print">
+          🖨️ Skriv ut / Lagre PDF
+        </button>
+      </div>
+    </aside>
+
+<!-- ARBEIDSFLATE MED TOPP-MENY & A4-ARK -->
+    <main class="workspace">
+      <div id="top-toolbar" class="top-toolbar no-print"></div>
+      <div class="sheet-scroll-area">
+        <div id="sheet-container"></div>
+      </div>
+    </main>
+  </div>
+
+<!-- MODAL FOR VALG AV SVG-FIGURER ELLER EGET BILDE -->
+  <div id="svg-modal" class="modal-backdrop hidden no-print">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Velg figurer til «Les og forstå»</h2>
+        <button type="button" id="btn-close-modal" class="btn-close" aria-label="Lukk">&times;</button>
+      </div>
+
+      <div id="modal-slots-bar" class="modal-slots-bar"></div>
+
+      <div class="modal-search" style="display:flex; gap:10px; align-items:center;">
+        <input type="text" id="svg-search-input" placeholder="🔍 Søk etter figur (f.eks. katt, bil, rakett)..." />
+        <label class="btn btn-primary" style="white-space:nowrap; margin:0; cursor:pointer;">
+          📁 Last opp eget bilde
+          <input type="file" id="custom-image-upload" accept="image/*" style="display:none;" />
+        </label>
+      </div>
+
+      <div id="svg-gallery-grid" class="svg-gallery-grid"></div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-cancel-modal" class="btn btn-secondary">Avbryt</button>
+        <button type="button" id="btn-ok-modal" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+<!-- MODAL FOR Å LAGRE PRØVE I DATABASE -->
+  <div id="save-modal" class="modal-backdrop hidden no-print">
+    <div class="modal-content" style="max-width: 520px; width: 92%; overflow: hidden;">
+      <div class="modal-header" style="padding: 18px 24px;">
+        <h2 style="margin: 0; font-size: 1.2rem;">Lagre prøve i database</h2>
+        <button type="button" id="btn-close-save-modal" class="btn-close" aria-label="Lukk">&times;</button>
+      </div>
+
+      <div style="padding: 22px 24px; display: flex; flex-direction: column; gap: 16px;">
+        <div style="display: grid; grid-template-columns: 100px 1fr; gap: 14px;">
+          <div>
+            <label for="week-input" style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.92rem;">Uke:</label>
+            <input type="text" id="week-input" value="38" style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem;" />
+          </div>
+          <div>
+            <label for="title-input" style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.92rem;">Tittel / filnavn i arkiv:</label>
+            <input type="text" id="title-input" value="Uke 38 - Høst" style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem;" />
+          </div>
+        </div>
+        <p style="font-size: 0.88rem; line-height: 1.45; color: #475569; margin: 0;">
+          Prøven lagres i nettleserens arkiv under valgt tittel. Gir du den et nytt navn, opprettes en ny kopi uten å overskrive den gamle.
+        </p>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 24px 20px; display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" id="btn-cancel-save-modal" class="btn btn-secondary">Avbryt</button>
+        <button type="button" id="btn-save-db" class="btn btn-success">💾 Lagre i database</button>
+      </div>
+    </div>
+  </div>
+
+<!-- MODAL FOR Å OPPRETTE NY PRØVE -->
+  <div id="new-test-modal" class="modal-backdrop hidden no-print">
+    <div class="modal-content" style="max-width: 640px; width: 94%; overflow: hidden;">
+      <div class="modal-header" style="padding: 18px 24px;">
+        <h2 style="margin: 0; font-size: 1.2rem;">Opprett ny prøve</h2>
+        <button type="button" id="btn-close-new-modal" class="btn-close" aria-label="Lukk">&times;</button>
+      </div>
+
+      <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 18px; max-height: 75vh; overflow-y: auto;">
+        <div style="display: grid; grid-template-columns: 100px 1fr; gap: 14px;">
+          <div>
+            <label for="new-week-input" style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.92rem;">Uke: <span style="color:#dc2626;">*</span></label>
+            <input type="text" id="new-week-input" placeholder="F.eks. 39" style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem;" />
+          </div>
+          <div>
+            <label for="new-title-input" style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.92rem;">Tittel: <span style="color:#dc2626;">*</span></label>
+            <input type="text" id="new-title-input" placeholder="F.eks. Uke 39 - Høst" style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem;" />
+          </div>
+        </div>
+
+        <div class="new-test-grid">
+          <div class="new-test-col">
+            <h3>Side 1: Norsk (0–3 oppgaver)</h3>
+            <label>Oppgave 1:
+              <select id="new-norsk-0"></select>
+            </label>
+            <label>Oppgave 2:
+              <select id="new-norsk-1"></select>
+            </label>
+            <label>Oppgave 3:
+              <select id="new-norsk-2"></select>
+            </label>
+          </div>
+
+          <div class="new-test-col">
+            <h3>Side 2: Matematikk (0–3 oppgaver)</h3>
+            <label>Oppgave 1:
+              <select id="new-math-0"></select>
+            </label>
+            <label>Oppgave 2:
+              <select id="new-math-1"></select>
+            </label>
+            <label>Oppgave 3:
+              <select id="new-math-2"></select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 24px 20px; display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" id="btn-cancel-new-modal" class="btn btn-secondary">Avbryt</button>
+        <button type="button" id="btn-confirm-new-test" class="btn btn-success">📄 Opprett prøve</button>
+      </div>
+    </div>
+  </div>
+  <!-- Last inn bildebibliotek og trinn-filer først, deretter hovedapplikasjonen -->
+  <script src="svg-bank.js"></script>
+  <script src="test/2H/2_uke_47.js"></script>
+  <script src="test/2H/2_uke_48.js"></script>
+  <script src="test/2H/2_uke_49.js"></script>
+  <script src="test/2H/2_uke_50.js"></script>
+
+  <script src="trinn2.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

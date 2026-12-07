@@ -1,0 +1,448 @@
+/* 1. GRUNNLEGGENDE OPPSETT */
+@font-face { font-family: "Trykkskrift"; src: url("skrift/trykkskrift.otf") format("opentype"); font-display: swap; }
+@font-face { font-family: "Stavskrift"; src: url("skrift/stavskrift.otf") format("opentype"); font-display: swap; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-color: #e9ecef; color: #212529; }
+.app-layout { display: flex; min-height: 100vh; }
+.hidden { display: none !important; }
+
+/* 2. VENSTREMENY & SKJEMAER */
+.sidebar { width: 430px; background-color: #0b1120; color: #f8fafc; padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; position: fixed; top: 0; bottom: 0; left: 0; overflow-y: auto; border-right: 1px solid #1e293b; box-shadow: 3px 0 14px rgba(0, 0, 0, 0.25); z-index: 100; }
+.sidebar-header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 4px; border-bottom: 1px solid #1e293b; }
+.sidebar-header h1 { font-size: 1.25rem; color: #38bdf8; }
+.sidebar-header p { font-size: 0.78rem; color: #94a3b8; }
+
+.menu-section { background-color: #131c31; padding: 10px 12px; border-radius: 9px; border: 1px solid #26334d; display: flex; flex-direction: column; gap: 8px; }
+.menu-section h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: #cbd5e1; border-bottom: 1px solid #26334d; padding-bottom: 4px; }
+.menu-section label { font-size: 0.83rem; color: #e2e8f0; }
+.small-note { font-size: 0.78rem; color: #94a3b8; }
+.menu-section select, .menu-section input[type="text"], .menu-section input[type="number"] { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background-color: #0b1120; color: #fff; font-size: 0.85rem; }
+.menu-section select:focus, .menu-section input:focus { outline: none; border-color: #38bdf8; }
+
+/* Trekkspill-seksjoner med tydelig fargekoding per fag */
+.accordion-item { padding: 0; overflow: hidden; border-left: 4px solid #475569; transition: border-color 0.15s, box-shadow 0.15s; }
+.accordion-item:not(.collapsed) { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22); }
+.accordion-header { width: 100%; background: #162036; border: none; color: #e2e8f0; padding: 11px 12px; font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; }
+.accordion-header:hover { background-color: #1d2b47; }
+.accordion-item.collapsed .accordion-header { background: #11192c; color: #94a3b8; }
+.accordion-item.collapsed .accordion-header:hover { background: #162036; color: #e2e8f0; }
+.accordion-body { padding: 10px 12px 12px 12px; border-top: 1px solid #26334d; display: flex; flex-direction: column; gap: 9px; background-color: #11192c; }
+.accordion-item.collapsed .accordion-body { display: none; }
+
+/* Seksjon 1: Database & Mal (Skifer/Indigo) */
+.sidebar .accordion-item:nth-of-type(2) { border-left-color: #64748b; }
+.sidebar .accordion-item:nth-of-type(2):not(.collapsed) { border-color: #475569; border-left-width: 4px; }
+.sidebar .accordion-item:nth-of-type(2):not(.collapsed) .accordion-header { background: linear-gradient(90deg, rgba(100, 116, 139, 0.28), #162036); color: #e2e8f0; }
+
+/* Seksjon 2: Side 1 – Norsk (Blå – matcher verktøylinjens SIDE 1: NORSK) */
+.sidebar .accordion-item:nth-of-type(3) { border-left-color: #0284c7; }
+.sidebar .accordion-item:nth-of-type(3):not(.collapsed) { border-color: #0369a1; border-left-width: 4px; }
+.sidebar .accordion-item:nth-of-type(3):not(.collapsed) .accordion-header { background: linear-gradient(90deg, rgba(2, 132, 199, 0.28), #162036); color: #7dd3fc; }
+.sidebar .accordion-item:nth-of-type(3) .slot-config-box { border-left: 3px solid #0284c7; }
+.sidebar .accordion-item:nth-of-type(3) .slot-config-box > label:first-child,
+.sidebar .accordion-item:nth-of-type(3) .slot-config-box > span:first-child { color: #7dd3fc; }
+
+/* Seksjon 3: Side 2 – Matematikk (Lilla – matcher verktøylinjens SIDE 2: MATEMATIKK) */
+.sidebar .accordion-item:nth-of-type(4) { border-left-color: #7c3aed; }
+.sidebar .accordion-item:nth-of-type(4):not(.collapsed) { border-color: #6d28d9; border-left-width: 4px; }
+.sidebar .accordion-item:nth-of-type(4):not(.collapsed) .accordion-header { background: linear-gradient(90deg, rgba(124, 58, 237, 0.3), #162036); color: #d8b4fe; }
+.sidebar .accordion-item:nth-of-type(4) .slot-config-box { border-left: 3px solid #7c3aed; }
+.sidebar .accordion-item:nth-of-type(4) .slot-config-box > label:first-child,
+.sidebar .accordion-item:nth-of-type(4) .slot-config-box > span:first-child { color: #d8b4fe; }
+
+.sidebar-footer-section { margin-top: auto; background-color: #131c31; border-color: #26334d; }
+
+.input-row { display: grid; grid-template-columns: 75px 1fr; gap: 8px; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; font-weight: 600; }
+
+/* Oppgave-kort (Oppgave 1, 2 og 3) – tydelig adskilt fra bakgrunn og hverandre */
+.slot-config-box { background-color: #1e293b; border: 1px solid #3b4c6b; border-left: 3px solid #475569; border-radius: 7px; padding: 9px 10px; display: grid; grid-template-columns: 102px 1fr; align-items: center; gap: 7px 8px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18); }
+.slot-config-box > label:first-child, .slot-config-box > span:first-child { font-weight: 700; font-size: 0.83rem; white-space: nowrap; }
+.slot-controls { grid-column: 1 / -1; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; margin-top: 3px; padding-top: 7px; border-top: 1px dashed #334155; }
+.slot-controls .btn { padding: 5px 8px; font-size: 0.8rem; flex: 1; }
+.inline-control { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+.inline-control input[type="number"] { width: 54px; padding: 3px 5px; }
+
+/* Knapper */
+.btn { padding: 8px 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.85rem; transition: background 0.15s; text-align: center; }
+.btn-primary { background-color: #0284c7; color: white; }
+.btn-primary:hover { background-color: #0369a1; }
+.btn-secondary { background-color: #334155; color: #f1f5f9; }
+.btn-secondary:hover { background-color: #475569; }
+.btn-danger { background-color: #991b1b; color: #fee2e2; font-size: 0.8rem; padding: 6px; }
+.btn-danger:hover { background-color: #b91c1c; }
+.btn-print { background-color: #16a34a; color: white; font-size: 0.98rem; padding: 10px; }
+.btn-print:hover { background-color: #15803d; }
+
+/* 3. ARBEIDSFLATE, TOPP-MENY & A4-ARK */
+.workspace { margin-left: 430px; width: calc(100% - 430px); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+.sheet-scroll-area { flex: 1; overflow-y: auto; padding: 25px; display: flex; flex-direction: column; align-items: center; }
+#sheet-container { display: flex; flex-direction: column; align-items: center; gap: 25px; }
+.top-toolbar { flex-shrink: 0; width: 100%; z-index: 90; background-color: #1e293b; color: #f8fafc; border-bottom: 1px solid #334155; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }
+.toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.toolbar-badge { background-color: #0284c7; color: #fff; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 11px; border-radius: 5px; }
+.toolbar-badge.math-badge { background-color: #7c3aed; }
+.toolbar-field { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: #cbd5e1; white-space: nowrap; }
+.toolbar-field select { padding: 5px 9px; border-radius: 5px; border: 1px solid #475569; background-color: #0f172a; color: #fff; font-size: 0.88rem; cursor: pointer; }
+
+.a4-page { --font-scale: 1.48; width: 210mm; min-height: 297mm; background: white; padding: 8mm 17mm 8.5mm 17mm; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); display: flex; flex-direction: column; justify-content: space-between; font-family: "Trykkskrift", "Segoe UI", sans-serif; color: #000; }
+[contenteditable="true"] { outline: none; border-radius: 3px; transition: background 0.15s; }
+[contenteditable="true"]:hover, [contenteditable="true"]:focus { background-color: #fef9c3; box-shadow: 0 0 0 2px #fde047; }
+
+/* Font-valg & Skriftstørrelse for A4-arket */
+.a4-page.font-trykkskrift { font-family: "Trykkskrift", "Segoe UI", sans-serif; }
+.a4-page.font-stavskrift { font-family: "Stavskrift", "Comic Sans MS", cursive; }
+.a4-page.font-comic { font-family: "Comic Sans MS", "Chalkboard SE", sans-serif; }
+.a4-page.font-arial { font-family: Arial, Helvetica, sans-serif; }
+.a4-page.font-verdana { font-family: Verdana, Geneva, sans-serif; }
+.a4-page.size-small { --font-scale: 1.28; }
+.a4-page.size-medium { --font-scale: 1.48; }
+.a4-page.size-large { --font-scale: 1.68; }
+.a4-page.size-xlarge { --font-scale: 1.88; }
+
+/* Individuell tekststørrelse per oppgave (overstyrer sidens standard) */
+.sheet-section.task-size-small { --font-scale: 1.28; }
+.sheet-section.task-size-medium { --font-scale: 1.48; }
+.sheet-section.task-size-large { --font-scale: 1.68; }
+.sheet-section.task-size-xlarge { --font-scale: 1.88; }
+
+.sheet-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 14px; margin-bottom: 18px; border: 2px solid #000; border-radius: 10px; background-color: #f8fafc; min-height: 62px; }
+.sheet-title-block { display: flex; align-items: center; gap: 12px; transform: translateY(4px); }
+.sheet-main-title { font-size: 2rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1; display: inline-flex; align-items: center; }
+.sheet-week-pill { font-size: 1.45rem; font-weight: 700; padding: 6px 12px 1px 12px; border: 2px solid #000; border-radius: 999px; background-color: #fff; white-space: nowrap; line-height: 1; display: inline-flex; align-items: center; gap: 5px; transform: translateY(-3px); }
+.header-field { display: flex; align-items: flex-end; align-self: flex-end; gap: 8px; font-size: 1.55rem; font-weight: 600; margin-left: auto; line-height: 1; padding-bottom: 1px; }
+.line-fill { display: inline-block; border-bottom: 2px solid #000; min-width: 230px; height: 1em; }
+.line-fill.short { min-width: 60px; text-align: center; }
+
+.sheet-section { margin-bottom: 16px; }
+.section-title { font-size: 1.85rem; font-weight: bold; margin-bottom: 7px; }
+.sheet-footer { margin-top: auto; padding-top: 12px; font-size: calc(1.2rem * var(--font-scale)); display: flex; align-items: baseline; gap: 8px; }
+
+.a4-page.fit-one-page { height: 297mm; overflow: hidden; display: flex; flex-direction: column; }
+.page1-inner { flex: 1; display: flex; flex-direction: column; height: 100%; }
+.slots-container { display: flex; flex-direction: column; gap: 16px; }
+.slots-container .sheet-section { margin-bottom: 0; }
+
+/* 4. SIDE 1: OPPGAVEMODULER (NORSK) */
+
+/* Øveord */
+.oveord-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background-color: #000; border: 2px solid #000; }
+.oveord-box { min-height: 58px; padding: 6px 10px; font-size: calc(1.1rem * var(--font-scale)); background-color: #fff; border: none; border-radius: 0; display: flex; align-items: flex-start; }
+.oveord-box:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.sheet-section.task-size-small .oveord-box { min-height: 46px; }
+.sheet-section.task-size-medium .oveord-box { min-height: 58px; }
+.sheet-section.task-size-large .oveord-box { min-height: 74px; }
+.sheet-section.task-size-xlarge .oveord-box { min-height: 92px; }
+
+/* Ordkjeder */
+.ordkjeder-grid { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #000; }
+.ordkjede-box { min-height: 46px; padding: 4px; border: 1px solid #000; display: flex; align-items: center; justify-content: center; font-size: calc(1.15rem * var(--font-scale)); }
+.ordkjede-box:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* Ordkjeder - ruter */
+.ordkjede-ruter-grid { border: 2px solid #000; display: flex; flex-direction: column; }
+.ordkjede-rute-row { display: grid; border-bottom: 1px solid #000; width: 100%; }
+.ordkjede-rute-row:last-child { border-bottom: none; }
+.ordkjede-rute-row.cols-3 { grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)); }
+.ordkjede-rute-row.cols-4 { grid-template-columns: minmax(0, 2.4fr) repeat(4, minmax(0, 1fr)); }
+.ordkjede-rute-row.cols-5 { grid-template-columns: minmax(0, 2.7fr) repeat(5, minmax(0, 1fr)); }
+.ordkjede-rute-word { padding: 6px 8px; border-right: 1px solid #000; display: flex; align-items: center; justify-content: center; font-size: calc(1.1rem * var(--font-scale)); min-height: 48px; white-space: nowrap; outline: none; }
+.ordkjede-rute-blank { border-right: 1px solid #000; min-height: 48px; }
+.ordkjede-rute-blank:last-child { border-right: none; }
+
+
+.les-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid #000; }
+.les-card { border: 1px solid #000; padding: 6px 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-height: 225px; position: relative; }
+.les-number { position: absolute; top: 3px; left: 6px; font-size: calc(1.15rem * var(--font-scale)); font-weight: bold; }
+.les-text { text-align: center; font-size: calc(1.15rem * var(--font-scale)); line-height: 1.28; margin-top: 4px; width: 100%; padding: 0 2px; }
+.les-svg, .les-custom-img { width: 110px; height: 110px; object-fit: contain; margin-top: 6px; }
+.les-grid.img-size-small .les-svg, .les-grid.img-size-small .les-custom-img { width: 75px; height: 75px; }
+.les-grid.img-size-medium .les-svg, .les-grid.img-size-medium .les-custom-img { width: 110px; height: 110px; }
+.les-grid.img-size-large .les-svg, .les-grid.img-size-large .les-custom-img { width: 140px; height: 140px; }
+.les-grid.img-size-xlarge .les-svg, .les-grid.img-size-xlarge .les-custom-img { width: 170px; height: 170px; }
+
+.word-bank-box { border: 2px solid #000; padding: 8px 14px; margin-bottom: 10px; display: flex; flex-wrap: wrap; justify-content: space-around; gap: 12px; font-size: calc(1.15rem * var(--font-scale)); font-weight: bold; background-color: #fafafa; }
+.cloze-text-box { border: 2px solid #000; padding: 12px 14px; font-size: calc(1.15rem * var(--font-scale)); line-height: 2.1; }
+.cloze-blank { display: inline-block; border-bottom: 2px solid #000; min-width: 95px; margin: 0 4px; height: 1.1em; }
+.cloze-editor-note { font-family: "Segoe UI", sans-serif; font-size: 0.78rem; color: #475569; margin-top: 4px; }
+
+.reading-passage-box { border: 2px solid #000; padding: 10px 14px; font-size: calc(1.1rem * var(--font-scale)); line-height: 1.5; margin-bottom: 10px; }
+.questions-list { display: flex; flex-direction: column; gap: 10px; }
+.question-item { font-size: calc(1.08rem * var(--font-scale)); }
+.question-line { border-bottom: 1.5px solid #000; height: 24px; width: 100%; margin-top: 2px; }
+
+.vocab-list { border: 2px solid #000; display: flex; flex-direction: column; }
+.vocab-row { display: grid; grid-template-columns: 170px 1fr; border-bottom: 1px solid #000; font-size: calc(1.12rem * var(--font-scale)); }
+.vocab-row:last-child { border-bottom: none; }
+.vocab-word { padding: 9px 12px; font-weight: bold; border-right: 1px solid #000; background-color: #f8fafc; }
+.vocab-options { padding: 9px 14px; display: flex; justify-content: space-between; gap: 12px; }
+
+/* 5. SIDE 2: MATEMATIKK */
+.math-grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 30px; font-size: calc(1.2rem * var(--font-scale)); }
+.math-item { padding: 4px 0; display: flex; align-items: center; gap: 6px; }
+.blank-box { display: inline-block; min-width: 55px; height: 1.1em; border-bottom: 2px solid #000; vertical-align: -3px; }
+
+.vertical-math-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px 16px; margin-top: 12px; }
+.vertical-problem { display: flex; flex-direction: column; align-items: flex-end; font-size: calc(1.25rem * var(--font-scale)); width: 85px; margin: 0 auto; }
+.vertical-problem .v-row, .vertical-problem .bottom-row, .vertical-problem .answer-space { display: flex; justify-content: flex-end; align-items: center; }
+.vertical-problem .v-digits { display: flex; justify-content: flex-end; }
+.vertical-problem .v-digit { display: inline-block; width: 0.72em; text-align: center; }
+.vertical-problem .v-num-edit { min-width: 1.44em; min-height: 1.05em; cursor: text; }
+.vertical-problem .answer-space { height: 32px; width: 100%; border-bottom: 3.5px double #000; margin-top: 4px; }
+.vertical-problem .bottom-row { justify-content: space-between; width: 100%; border-bottom: 1.25px solid #000; padding-bottom: 0; line-height: 1.05; }
+
+
+.number-sequence { display: flex; width: 100%; gap: 10px; margin-bottom: 22px; }
+.number-sequence .seq-cell {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #000;
+  font-size: 1.8rem !important;
+  font-weight: 700;
+  background-color: #fff;
+  box-sizing: border-box;
+}
+
+.sheet-section.task-size-small .number-sequence .seq-cell { height: 44px; font-size: 1.55rem !important; }
+.sheet-section.task-size-medium .number-sequence .seq-cell { height: 50px; font-size: 1.8rem !important; }
+.sheet-section.task-size-large .number-sequence .seq-cell { height: 56px; font-size: 2.05rem !important; }
+.sheet-section.task-size-xlarge .number-sequence .seq-cell { height: 64px; font-size: 2.3rem !important; }
+
+/* Sentrer tallene vertikalt når Trykkskrift er valgt */
+.a4-page.font-trykkskrift .number-sequence .seq-cell,
+.font-trykkskrift .number-sequence .seq-cell {
+  line-height: 1;
+  padding-top: 0.22em;
+}
+
+/* 6. MODAL & BILDEGALLERI */
+.modal-backdrop { position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.75); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+.modal-content { background-color: #ffffff; color: #1e293b; width: 100%; max-width: 820px; max-height: 85vh; border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35); overflow: hidden; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background-color: #1e293b; color: #f8fafc; }
+.modal-header h2 { font-size: 1.15rem; }
+.btn-close { background: none; border: none; color: #cbd5e1; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+
+.modal-slots-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px 20px; background-color: #e2e8f0; border-bottom: 1px solid #cbd5e1; }
+.modal-slot-card { background: #ffffff; border: 2px solid #94a3b8; border-radius: 8px; padding: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left; }
+.modal-slot-card.active-slot { border-color: #0284c7; background-color: #f0f9ff; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25); }
+.modal-slot-card svg, .modal-slot-card img { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
+.modal-slot-info { display: flex; flex-direction: column; }
+.modal-slot-label { font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: #0284c7; }
+.modal-slot-name { font-size: 0.9rem; font-weight: 600; }
+
+.modal-search { padding: 12px 20px; background-color: #f1f5f9; border-bottom: 1px solid #cbd5e1; }
+.modal-search input { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #94a3b8; font-size: 0.95rem; }
+.svg-gallery-grid { padding: 20px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 14px; }
+.svg-gallery-item { border: 2px solid #cbd5e1; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; background: #fff; }
+.svg-gallery-item:hover { border-color: #0284c7; background-color: #f0f9ff; }
+.svg-gallery-item.active { border-color: #0284c7; background-color: #e0f2fe; }
+.svg-gallery-item svg { width: 85px; height: 85px; }
+.svg-gallery-item span { font-size: 0.85rem; font-weight: 600; text-align: center; }
+
+.visual-wrapper { display: inline-flex; align-items: center; justify-content: center; }
+.svg-gallery-item img { width: 85px; height: 85px; object-fit: contain; }
+.modal-slot-card .visual-wrapper img, .modal-slot-card .visual-wrapper svg { width: 44px; height: 44px; object-fit: contain; }
+
+.modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; border-radius: 0 0 12px 12px; }
+.modal-footer .btn { min-width: 96px; }
+
+/* Side 2: Modulær fordeling og individuell tekststørrelse */
+.a4-page[data-page="2"] { display: flex; flex-direction: column; min-height: 297mm; }
+.math-slots-container { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; }
+.math-slots-container .sheet-section { margin-bottom: 0; }
+.sheet-section.task-size-small { font-size: 0.88em; }
+.sheet-section.task-size-medium { font-size: 1em; }
+.sheet-section.task-size-large { font-size: 1.14em; }
+.sheet-section.task-size-xlarge { font-size: 1.28em; }
+
+/* Nabotall og Tallord til tall (3 oppgaver per linje) */
+
+.neighbors-grid, .number-words-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; align-items: center; margin-top: 8px; }
+.neighbor-group { display: inline-flex; align-items: center; }
+.neighbor-box { display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 44px; padding: 0 8px; border: 2px solid #000; margin-left: -2px; font-weight: 600; background-color: #fff; }
+.neighbor-box:first-child { margin-left: 0; }
+.neighbor-box.given { background-color: #f1f5f9; font-weight: 700; }
+
+/* Grunnstørrelse + skalert størrelse for Tallord til tall */
+.number-words-grid .math-item { font-size: 1.55rem !important; }
+
+/* Større tekst på Tallord til tall (forskyver skalaen så gammel "Ekstra stor" blir ny "Liten") */
+.sheet-section.task-size-small .number-words-grid .math-item { font-size: 1.45rem !important; }
+.sheet-section.task-size-medium .number-words-grid .math-item { font-size: 1.75rem !important; }
+.sheet-section.task-size-large .number-words-grid .math-item { font-size: 2.05rem !important; }
+.sheet-section.task-size-xlarge .number-words-grid .math-item { font-size: 2.35rem !important; }
+.sheet-section.task-size-xlarge .number-words-grid { grid-template-columns: repeat(2, 1fr); }
+.number-words-grid .blank-box { min-width: 2.1em !important; }
+
+/* Les og forstå: 3 bilder per rad med sammenhengende rutenettlinjer (1 eller 2 rader) */
+.les-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 !important; border: 2px solid #000; }
+.les-grid > * { border: none; border-right: 1.5px solid #000; border-bottom: 1.5px solid #000; }
+.les-grid > *:nth-child(3n) { border-right: none; }
+.les-grid > *:nth-last-child(-n + 3) { border-bottom: none; }
+
+/* Minimerbare oppgavekort i venstremenyen */
+.slot-accordion-header { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; padding: 4px 2px; border-radius: 4px; }
+.slot-accordion-header:hover { background-color: rgba(255, 255, 255, 0.06); }
+.slot-accordion-title { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
+.slot-accordion-summary { font-weight: 400; opacity: 0.8; font-size: 0.82rem; }
+.slot-accordion-body.collapsed { display: none; }
+
+/* Fasit-visning på arket */
+.answer-key-text { color: #b91c1c; font-weight: 700; }
+.blank-box.has-answer { display: inline-flex; align-items: center; justify-content: center; color: #b91c1c; font-weight: 700; min-width: 44px; }
+.neighbor-box.answer-filled, .seq-cell.answer-filled { color: #b91c1c; font-weight: 700; }
+.vocab-alt-correct { color: #b91c1c; font-weight: 700; text-decoration: underline; }
+.vertical-answer { color: #b91c1c; font-weight: 700; text-align: right; padding-top: 2px; }
+#btn-toggle-answers.active { background-color: #b91c1c; color: #ffffff; border-color: #991b1b; }
+
+/* Fasit: minnetall og låning i oppstilt regning */
+.vertical-problem .v-top-row { padding-top: 0.75em; }
+.vertical-problem .v-digit { position: relative; display: inline-flex; justify-content: center; }
+.vertical-problem .v-hint { position: absolute; top: -0.95em; left: 50%; transform: translateX(-50%); font-size: 0.52em; font-weight: 700; color: #dc2626; line-height: 1; pointer-events: none; }
+.vertical-problem .v-digit.v-crossed::after { content: ""; position: absolute; top: 22%; left: 12%; width: 76%; height: 2px; background-color: #dc2626; transform: translateY(-50%) rotate(-50deg); pointer-events: none; }
+
+/* Bunntekst og belønnings-/egenvurderingsfelt */
+.sheet-footer { margin-top: auto; padding-top: 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.sheet-footer .sett-line { font-size: 1rem; white-space: nowrap; }
+.footer-widget { display: flex; align-items: center; gap: 10px; }
+.footer-widget-label { font-size: 0.9rem; color: #1e293b; }
+.footer-faces { display: flex; align-items: center; gap: 8px; }
+.footer-faces svg { width: 28px; height: 28px; stroke: #000; fill: none; stroke-width: 1.8; }
+.footer-star-box { display: flex; align-items: center; gap: 8px; }
+.footer-star-box svg { width: 34px; height: 34px; stroke: #000; fill: none; stroke-width: 1.8; }
+.footer-sticker-box { border: 1.5px dashed #334155; border-radius: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-align: center; min-width: 130px; }
+
+/* Ramme rundt arket via ::after (påvirker ikke layout eller størrelse på innholdet) */
+.a4-page { position: relative; --theme-primary: #0f172a; --theme-border: #1e293b; --theme-soft: #f1f5f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.a4-page:not(.border-none)::after { content: ""; position: absolute; inset: 5.5mm; pointer-events: none; z-index: 2; border-color: var(--theme-border); }
+.a4-page.border-simple::after { border: 1.5px solid var(--theme-border); }
+.a4-page.border-double::after { border: 4px double var(--theme-border); }
+.a4-page.border-dashed::after { border: 2px dashed var(--theme-border); border-radius: 10px; }
+.a4-page.border-rounded::after { border: 2px solid var(--theme-border); border-radius: 16px; }
+.a4-page[data-page="2"] .math-slots-container { padding-top: 14px; }
+
+/* Fargetemaer for arket (skjerm og utskrift) */
+.a4-page.theme-blue { --theme-primary: #1d4ed8; --theme-border: #2563eb; --theme-soft: #eff6ff; }
+.a4-page.theme-green { --theme-primary: #15803d; --theme-border: #16a34a; --theme-soft: #f0fdf4; }
+.a4-page.theme-orange { --theme-primary: #c2410c; --theme-border: #ea580c; --theme-soft: #fff7ed; }
+.a4-page.theme-red { --theme-primary: #b91c1c; --theme-border: #dc2626; --theme-soft: #fef2f2; }
+.a4-page.theme-purple { --theme-primary: #6d28d9; --theme-border: #7c3aed; --theme-soft: #f5f3ff; }
+
+/* Bruk temafargen på overskrifter, topptekst og oppgaverammer (svarlinjer forblir svarte) */
+.a4-page .sheet-main-title, .a4-page .header-field, .a4-page .section-title, .a4-page .sheet-section h2, .a4-page .sheet-section h3 { color: var(--theme-primary); }
+.a4-page:not(.theme-mono) .section-title, .a4-page:not(.theme-mono) .sheet-section h2, .a4-page:not(.theme-mono) .sheet-section h3 { background-color: var(--theme-soft); padding: 4px 10px; border-radius: 6px; border-left: 4px solid var(--theme-primary); }
+.a4-page .sheet-week-pill { background-color: var(--theme-soft); border-color: var(--theme-border); color: var(--theme-primary); }
+.a4-page .sheet-header, .a4-page .header-field .line-fill, .a4-page table, .a4-page th, .a4-page td, .a4-page .seq-cell, .a4-page .neighbor-box, .a4-page .reading-box, .a4-page .reading-card, .a4-page .word-grid td, .a4-page .chain-grid td { border-color: var(--theme-border); }
+.a4-page .blank-box { border-color: #000 !important; }
+
+/* Partall og oddetall */
+.number-cloud { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px 12px; text-align: center; font-size: calc(1.45rem * var(--font-scale, 1)); font-weight: 600; padding: 12px 0; }
+.number-cloud > div { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; }
+.number-cloud .even-odd-match { color: #dc2626; }
+.number-cloud .even-odd-match::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.2em; height: 2.2em; transform: translate(-50%, -50%); border: 2.5px solid #dc2626; border-radius: 999px; pointer-events: none; box-sizing: border-box; }
+
+/* Partall og oddetall: Tallsky i stor boks */
+.number-cloud-box { position: relative; width: 100%; height: 290px; border: 2px solid #000; border-radius: 10px; background-color: #fff; margin-top: 8px; box-sizing: border-box; overflow: hidden; }
+.number-cloud-box .cloud-scatter-item { position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); font-size: calc(1.45rem * var(--font-scale, 1)); font-weight: 600; padding: 4px 8px; user-select: text; }
+.number-cloud-box .cloud-scatter-item.even-odd-match { color: #dc2626; }
+.number-cloud-box .cloud-scatter-item.even-odd-match::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.1em; height: 2.1em; transform: translate(-50%, -50%); border: 2.5px solid #dc2626; border-radius: 999px; pointer-events: none; box-sizing: border-box; }
+
+.sheet-section.task-size-small .number-cloud-box .cloud-scatter-item { font-size: 1.25rem; }
+.sheet-section.task-size-medium .number-cloud-box .cloud-scatter-item { font-size: 1.5rem; }
+.sheet-section.task-size-large .number-cloud-box .cloud-scatter-item { font-size: 1.8rem; }
+.sheet-section.task-size-xlarge .number-cloud-box .cloud-scatter-item { font-size: 2.1rem; }
+
+/* Knapperad med 3 knapper + grønn Ny prøve-knapp */
+.btn-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.btn-row-3 .btn {
+  padding: 8px 6px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.btn-success {
+  background-color: #16a34a;
+  color: #fff;
+  border: 1px solid #15803d;
+}
+
+.btn-success:hover {
+  background-color: #15803d;
+}
+
+/* Ny prøve-modal: to kolonner for Norsk og Matematikk */
+.new-test-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.new-test-col {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.new-test-col h3 {
+  margin: 0 0 2px;
+  font-size: 0.96rem;
+  color: #0f172a;
+}
+
+.new-test-col label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.new-test-col select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  background-color: #fff;
+  color: #0f172a;
+}
+
+@media (max-width: 600px) {
+  .new-test-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 7. UTSKRIFTSREGLER */
+@page { size: A4; margin: 0; }
+@media print {
+  body { background: white; }
+  .no-print { display: none !important; }
+  .workspace { margin-left: 0; width: 100%; height: auto; overflow: visible; padding: 0; }
+  .sheet-scroll-area { overflow: visible; padding: 0; }
+  #sheet-container { gap: 0; }
+  .a4-page { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 8mm 17mm 8.5mm 17mm; page-break-after: always; }
+  .a4-page:last-child { page-break-after: auto; }
+  [contenteditable="true"]:hover, [contenteditable="true"]:focus { background: transparent; box-shadow: none; }
+}

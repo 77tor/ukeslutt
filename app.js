@@ -1,0 +1,2835 @@
+document.addEventListener("DOMContentLoaded", () => {
+  const DB_STORAGE_KEY = "ukesluttprover_db_v1";
+
+const TASK_TYPES = [
+    { id: "none", label: "🚫 Ingen oppgave (Skjul)" },
+    { id: "oveord", label: "Øveord (4–10 ruter)" },
+    { id: "ordkjeder", label: "Ordkjeder (4–10 ordkjeder)" },
+    { id: "ordkjeder_ruter", label: "Ordkjeder - ruter (4–10 ordkjeder)" },
+    { id: "les_forsta", label: "Les og forstå (3 bilder/figurer)" },
+    { id: "les_skriv", label: "Les og skriv (Luketekst 3–6 luker)" },
+    { id: "les_los", label: "Les og løs (Tekst + 3–6 spm)" },
+    { id: "forsta_ord", label: "Å forstå ord (Ord og begreper)" }
+  ];
+
+const MATH_TASK_TYPES = [
+    { id: "none", label: "🚫 Ingen oppgave (Skjul)" },
+    { id: "place_value", label: "Tiere og enere" },
+    { id: "equations", label: "Likhetstegn (Finn manglende tall)" },
+    { id: "horizontal_add", label: "Addisjon på linje" },
+    { id: "horizontal_sub", label: "Subtraksjon på linje" },
+    { id: "vertical_add", label: "Oppstilt addisjon" },
+    { id: "vertical_sub", label: "Oppstilt subtraksjon" },
+    { id: "neighbors", label: "Nabotall" },
+    { id: "sequences", label: "Tallrekker" },
+    { id: "number_words", label: "Tallord til tall" },
+    { id: "even_odd", label: "Partall og oddetall" }
+  ];
+
+  const MATH_TASK_LABELS = {
+    place_value: "Tiere og enere",
+    horizontal_add: "Addisjon",
+    horizontal_sub: "Subtraksjon",
+    vertical_add: "Oppstilt addisjon",
+    vertical_sub: "Oppstilt subtraksjon",
+    neighbors: "Nabotall",
+    sequences: "Tallrekker",
+    number_words: "Tallord",
+    even_odd: "Partall/oddetall"
+  };
+
+// Tilstand for aktiv prøve
+  let currentTest = {
+    id: null,
+    isCustomSaved: false,
+    grade: "2",
+    uke: "38",
+    tittel: "Uke 38 - Høst",
+    slots: [],
+    showPage2: true,
+    mathType: "mix",
+    font: "trykkskrift",
+    fontSize: "medium",
+    mathFont: "trykkskrift",
+    mathFontSize: "medium"
+  };
+
+  let activePage = 1;
+  let showAnswers = false;
+  let mathData = {};
+  let activeModalTarget = { slotIndex: 0, cardIndex: 0 };
+
+  // DOM-elementer
+  const gradeSelect = document.getElementById("grade-select");
+  const dbSelect = document.getElementById("db-select");
+  const btnDeleteDb = document.getElementById("btn-delete-db");
+  const weekInput = document.getElementById("week-input");
+  const titleInput = document.getElementById("title-input");
+  const togglePage2 = document.getElementById("toggle-page2");
+  const sheetContainer = document.getElementById("sheet-container");
+  const topToolbar = document.getElementById("top-toolbar");
+
+  // Modal-elementer
+  const svgModal = document.getElementById("svg-modal");
+  const modalSlotsBar = document.getElementById("modal-slots-bar");
+  const svgGalleryGrid = document.getElementById("svg-gallery-grid");
+  const svgSearchInput = document.getElementById("svg-search-input");
+  const customImageUpload = document.getElementById("custom-image-upload");
+
+  // Hjelpefunksjoner
+  const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+  const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+  const deepClone = (obj) => JSON.parse(JSON.stringify(obj));
+
+  function getGradeData() {
+    return window.TRINN_DATA[currentTest.grade];
+  }
+
+// Viser bilder/<key>.png (eller item.src hvis angitt)
+  function renderVisualHTML(key, cssClass = "") {
+    const item = window.SVG_BANK?.[key];
+    if (!item) return "";
+    const cls = cssClass ? `class="${cssClass}"` : "";
+    const src = item.src || `bilder/${key}.png`;
+    return `<img src="${src}" ${cls} alt="${item.navn}" />`;
+  }
+
+  // --- DATABASE (localStorage + faste maler) ---
+  function getSavedTests() {
+    try {
+      return JSON.parse(localStorage.getItem(DB_STORAGE_KEY)) || [];
+    } catch {
+      return [];
+    }
+  }
+
+function saveTestsToStorage(list) {
+    try {
+      localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(list));
+    } catch (err) {
+      alert("Kunne ikke lagre i nettleseren: " + err.message);
+    }
+  }
+
+function getFolderTests(grade) {
+    const all = Array.isArray(window.TEST_DATABASE) ? window.TEST_DATABASE : [];
+    return all
+      .filter((t) => String(t.grade || "2") === String(grade))
+      .sort((a, b) => Number(a.uke || 0) - Number(b.uke || 0));
+  }
+
+  function populateDatabaseDropdown() {
+    const currentGrade = String(currentTest.grade || gradeSelect.value || "2");
+    const saved = getSavedTests().filter((t) => String(t.grade || "2") === currentGrade);
+    const folderTests = getFolderTests(currentGrade);
+    const presets = getGradeData().presets || [];
+
+dbSelect.innerHTML = "";
+
+    const placeholderOpt = document.createElement("option");
+    placeholderOpt.value = "";
+    placeholderOpt.textContent = "-- Velg en prøve --";
+    dbSelect.appendChild(placeholderOpt);
+
+    // 1. Prøver fra test/-mappene delt inn i Høst og Vår
+    const hostTests = folderTests.filter((t) => (t.semester || "H").toUpperCase() === "H");
+    const varTests = folderTests.filter((t) => (t.semester || "").toUpperCase() === "V");
+
+    if (hostTests.length > 0) {
+      const grpHost = document.createElement("optgroup");
+      grpHost.label = `🍂 ${currentGrade}. trinn – Høst (${currentGrade}H)`;
+      hostTests.forEach((test) => {
+        const opt = document.createElement("option");
+        opt.value = `folder:${test.id}`;
+        opt.textContent = `Uke ${test.uke}: ${test.tittel}`;
+        grpHost.appendChild(opt);
+      });
+      dbSelect.appendChild(grpHost);
+    }
+
+    if (varTests.length > 0) {
+      const grpVar = document.createElement("optgroup");
+      grpVar.label = `🌱 ${currentGrade}. trinn – Vår (${currentGrade}V)`;
+      varTests.forEach((test) => {
+        const opt = document.createElement("option");
+        opt.value = `folder:${test.id}`;
+        opt.textContent = `Uke ${test.uke}: ${test.tittel}`;
+        grpVar.appendChild(opt);
+      });
+      dbSelect.appendChild(grpVar);
+    }
+
+    // 2. Lokalt lagrede prøver i nettleseren
+    if (saved.length > 0) {
+      const grpSaved = document.createElement("optgroup");
+      grpSaved.label = "💾 Mine lokalt lagrede prøver";
+      saved.forEach((test) => {
+        const opt = document.createElement("option");
+        opt.value = `saved:${test.id}`;
+        opt.textContent = `Uke ${test.uke}: ${test.tittel}`;
+        grpSaved.appendChild(opt);
+      });
+      dbSelect.appendChild(grpSaved);
+    }
+
+    // 3. Faste maler fra trinnfilen
+    if (presets.length > 0) {
+      const grpPresets = document.createElement("optgroup");
+      grpPresets.label = "📋 Faste maler";
+      presets.forEach((preset) => {
+        const opt = document.createElement("option");
+        opt.value = `preset:${preset.id}`;
+        opt.textContent = preset.tittel;
+        grpPresets.appendChild(opt);
+      });
+      dbSelect.appendChild(grpPresets);
+    }
+
+if (currentTest.id) {
+      const prefix = currentTest.isFolderTest ? "folder" : (currentTest.isCustomSaved ? "saved" : "preset");
+      dbSelect.value = `${prefix}:${currentTest.id}`;
+    } else {
+      dbSelect.value = "";
+    }
+    btnDeleteDb.classList.toggle("hidden", !currentTest.isCustomSaved);
+  }
+
+  function migrateLegacyMathSlots(testObj) {
+    if (Array.isArray(testObj.mathSlots) && testObj.mathSlots.length === 3) return;
+    const legacy = testObj.mathType || "mix";
+    if (legacy === "place_value") {
+      testObj.mathSlots = [
+        createDefaultMathSlotData("place_value"),
+        createDefaultMathSlotData("neighbors"),
+        createDefaultMathSlotData("number_words")
+      ];
+    } else if (legacy === "vertical_add") {
+      testObj.mathSlots = [
+        createDefaultMathSlotData("sequences"),
+        createDefaultMathSlotData("vertical_add"),
+        createDefaultMathSlotData("neighbors")
+      ];
+    } else if (legacy === "even_odd") {
+      testObj.mathSlots = [
+        createDefaultMathSlotData("even_odd"),
+        createDefaultMathSlotData("sequences"),
+        createDefaultMathSlotData("place_value")
+      ];
+    } else {
+      testObj.mathSlots = [
+        createDefaultMathSlotData("place_value"),
+        createDefaultMathSlotData("horizontal_add"),
+        createDefaultMathSlotData("neighbors")
+      ];
+    }
+  }
+
+function loadTestFromDropdown(val) {
+    if (!val) return;
+    const [type, id] = val.split(":");
+    let found = null;
+
+    if (type === "folder") {
+      const raw = getFolderTests(gradeSelect.value).find((t) => t.id === id);
+      if (raw) {
+        found = deepClone(raw);
+        found.isFolderTest = true;
+        found.isCustomSaved = false;
+      }
+    } else if (type === "saved") {
+      const raw = getSavedTests().find((t) => t.id === id);
+      if (raw) found = deepClone(raw);
+    } else if (type === "preset") {
+      const raw = (getGradeData().presets || []).find((p) => p.id === id);
+      if (raw) {
+        found = deepClone(raw);
+        found.isCustomSaved = false;
+      }
+    }
+
+    if (!found) return;
+    currentTest = found;
+    syncInputsFromState();
+    renderAll();
+  }
+
+  function syncInputsFromState() {
+    weekInput.value = currentTest.uke;
+    titleInput.value = currentTest.tittel;
+    togglePage2.checked = currentTest.showPage2;
+    btnDeleteDb.classList.toggle("hidden", !currentTest.isCustomSaved);
+  }
+
+
+
+function generateWordChainsAsArrays(count, wordsPerChain) {
+    const data = getGradeData();
+    return Array.from({ length: count }, () => shuffle(data.ordkjedeOrd).slice(0, wordsPerChain));
+  }
+
+
+function prepareVocabItem(rawItem) {
+    const item = deepClone(rawItem);
+    const correctWord =
+      item.fasit !== undefined
+        ? typeof item.fasit === "number"
+          ? item.alternativer[item.fasit]
+          : item.fasit
+        : item.korrekt !== undefined
+          ? typeof item.korrekt === "number"
+            ? item.alternativer[item.korrekt]
+            : item.korrekt
+          : item.alternativer[0];
+
+    item.fasit = correctWord;
+    item.alternativer = shuffle([...item.alternativer]);
+    return item;
+  }
+
+  // --- OPPRETT STANDARDDATA FOR EN OPPGAVETYPE ---
+  function createDefaultSlotData(type) {
+if (type === "none") {
+      return { type: "none" };
+    }
+    const data = getGradeData();
+
+    if (type === "oveord") {
+      return { type: "oveord", count: 4 };
+    }
+
+    if (type === "ordkjeder") {
+      const count = 4;
+      const items = Array.from({ length: count }, () => shuffle(data.ordkjedeOrd).slice(0, 3).join(""));
+      return { type: "ordkjeder", count, items };
+    }
+
+    if (type === "ordkjeder_ruter") {
+      const count = 3;
+      const wordsPerChain = 3;
+      return {
+        type: "ordkjeder_ruter",
+        count,
+        wordsPerChain,
+        items: generateWordChainsAsArrays(count, wordsPerChain)
+      };
+    }
+
+    if (type === "les_forsta") {
+      const count = 3;
+      const keys = shuffle(data.lesFigurKeys || Object.keys(window.SVG_BANK)).slice(0, 3);
+      return {
+        type: "les_forsta",
+        items: keys.map((key) => ({
+          type: "svg",
+          key,
+          tekst: window.SVG_BANK[key].standardTekst
+        }))
+      };
+    }
+
+    if (type === "les_skriv") {
+      const sample = shuffle(data.luketekster)[0];
+      return {
+        type: "les_skriv",
+        blankCount: 5,
+        rawText: sample
+      };
+    }
+
+    if (type === "les_los") {
+      const sample = shuffle(data.lesOgLosBank)[0];
+      return {
+        type: "les_los",
+        questionCount: 3,
+        passage: sample.tekst,
+        questions: sample.sporsmal.slice(0, 3)
+      };
+    }
+
+if (type === "forsta_ord") {
+      const picked = shuffle(data.ordforstaelseBank).slice(0, 4);
+      return {
+        type: "forsta_ord",
+        count: 4,
+        items: picked.map(prepareVocabItem),
+        fontSize: "medium"
+      };
+    }
+  }
+
+let openNorskSlotIdx = 0;
+  let openMathSlotIdx = 0;
+
+  function setupSlotAccordions() {
+    [
+      { prefix: "slot", getOpen: () => openNorskSlotIdx, setOpen: (i) => (openNorskSlotIdx = i) },
+      { prefix: "math-slot", getOpen: () => openMathSlotIdx, setOpen: (i) => (openMathSlotIdx = i) }
+    ].forEach(({ prefix, getOpen, setOpen }) => {
+      for (let idx = 0; idx < 3; idx++) {
+        const typeSelect = document.getElementById(`${prefix}-type-${idx}`);
+        const controlsDiv = document.getElementById(`${prefix}-controls-${idx}`);
+        if (!typeSelect || !controlsDiv) continue;
+
+        const topRow = typeSelect.closest(".inline-control") || typeSelect.parentElement;
+        const label = topRow.querySelector("label");
+        const card = topRow.parentElement;
+        card.dataset.accordionReady = "true";
+
+        if (label && !label.dataset.accBound) {
+          label.dataset.accBound = "true";
+          label.style.cursor = "pointer";
+          label.style.userSelect = "none";
+
+          label.addEventListener("click", (e) => {
+            e.preventDefault();
+            const isCurrentlyOpen = getOpen() === idx;
+            setOpen(isCurrentlyOpen ? -1 : idx);
+            updateSlotAccordionStates(prefix, getOpen());
+          });
+        }
+      }
+
+      updateSlotAccordionStates(prefix, getOpen());
+    });
+  }
+
+function updateSlotAccordionStates(prefix, openIdx) {
+    for (let idx = 0; idx < 3; idx++) {
+      const typeSelect = document.getElementById(`${prefix}-type-${idx}`);
+      const controlsDiv = document.getElementById(`${prefix}-controls-${idx}`);
+      if (!typeSelect || !controlsDiv) continue;
+
+      const topRow = typeSelect.closest(".inline-control") || typeSelect.parentElement;
+      const label = topRow.querySelector("label");
+      const isOpen = idx === openIdx;
+      const isHiddenType = typeSelect.value === "none";
+
+      controlsDiv.style.display = isOpen && !isHiddenType ? "" : "none";
+      if (label) {
+        label.textContent = `${isOpen && !isHiddenType ? "▼" : "▶"} Oppgave ${idx + 1}:`;
+      }
+    }
+  }
+
+
+// --- VENSTREMENY: BYGG KONTROLLER FOR DE 3 OPPGAVEPLASSENE ---
+  function renderSidebarSlots() {
+    currentTest.slots.forEach((slot, idx) => {
+      const typeSelect = document.getElementById(`slot-type-${idx}`);
+      const controlsDiv = document.getElementById(`slot-controls-${idx}`);
+
+      // Fyll oppgavetype-velger
+      typeSelect.innerHTML = TASK_TYPES.map(
+        (t) => `<option value="${t.id}" ${t.id === slot.type ? "selected" : ""}>${t.label}</option>`
+      ).join("");
+
+      if (slot.type === "none") {
+        controlsDiv.innerHTML = "";
+        return;
+      }
+
+      const sizeControls = `
+        <div class="inline-control">
+          <label>Skriftstørrelse:</label>
+          <select data-tb-slot-size="${idx}">${renderSizeOptions(slot.fontSize || currentTest.fontSize || "medium")}</select>
+        </div>
+        ${
+          slot.type === "les_forsta"
+            ? `<div class="inline-control">
+                <label>Bildestørrelse:</label>
+                <select data-tb-les-img-size="${idx}">${renderSizeOptions(slot.imageSize || "medium")}</select>
+              </div>`
+            : ""
+        }
+      `;
+
+      // Bygg spesifikke valg for valgt oppgavetype
+      if (slot.type === "oveord") {
+        controlsDiv.innerHTML = `
+          <div class="inline-control">
+            <label>Antall ord (2–16):</label>
+            <input type="number" min="2" max="16" value="${slot.count || 4}" data-action="oveord-count" data-slot="${idx}" />
+          </div>
+          ${sizeControls}
+        `;
+      } else if (slot.type === "ordkjeder") {
+        controlsDiv.innerHTML = `
+          <div class="inline-control">
+            <label>Antall ordkjeder (2–16):</label>
+            <input type="number" min="2" max="16" value="${slot.count || 4}" data-action="ordkjede-count" data-slot="${idx}" />
+          </div>
+          ${sizeControls}
+          <button type="button" class="btn btn-secondary" data-action="regen-ordkjeder" data-slot="${idx}">🎲 Nye ordkjeder</button>
+        `;
+      } else if (slot.type === "ordkjeder_ruter") {
+        const wCount = slot.wordsPerChain || 3;
+        controlsDiv.innerHTML = `
+          <div class="inline-control">
+            <label>Antall ordkjeder (2–16):</label>
+            <input type="number" min="2" max="16" value="${slot.count || 3}" data-action="ordkjede-ruter-count" data-slot="${idx}" />
+          </div>
+          <div class="inline-control">
+            <label>Ord per kjede:</label>
+            <select data-action="ordkjede-ruter-words" data-slot="${idx}">
+              <option value="3" ${wCount === 3 ? "selected" : ""}>3 ord</option>
+              <option value="4" ${wCount === 4 ? "selected" : ""}>4 ord</option>
+              <option value="5" ${wCount === 5 ? "selected" : ""}>5 ord</option>
+            </select>
+          </div>
+          ${sizeControls}
+          <button type="button" class="btn btn-secondary" data-action="regen-ordkjeder-ruter" data-slot="${idx}">🎲 Nye ordkjeder</button>
+        `;
+      } else if (slot.type === "les_forsta") {
+        const lesCount = slot.items?.length === 6 ? 6 : 3;
+        controlsDiv.innerHTML = `
+          <div class="inline-control">
+            <label>Antall bilder:</label>
+            <select data-les-count="${idx}">
+              <option value="3" ${lesCount === 3 ? "selected" : ""}>3 bilder (1 rad)</option>
+              <option value="6" ${lesCount === 6 ? "selected" : ""}>6 bilder (2 rader)</option>
+            </select>
+          </div>
+          ${sizeControls}
+          <button type="button" class="btn btn-secondary" data-action="open-svg-modal" data-slot="${idx}">🖼️ Velg figurer</button>
+          <button type="button" class="btn btn-secondary" data-action="regen-les-forsta" data-slot="${idx}">🎲 Tilfeldige figurer</button>
+        `;
+      } else if (slot.type === "les_skriv") {
+        controlsDiv.innerHTML = `
+          <div class="inline-control">
+            <label>Ønsket antall luker (2–10):</label>
+            <input type="number" min="2" max="10" value="${slot.blankCount || 5}" data-action="cloze-count" data-slot="${idx}" />
+          </div>
+          ${sizeControls}
+          <button type="button" class="btn btn-secondary" data-action="regen-cloze" data-slot="${idx}">🎲 Ny ferdig luketekst</button>
+        `;
+      } else if (slot.type === "les_los") {
+        controlsDiv.innerHTML = `
+          <div class="inline-control">
+            <label>Antall spørsmål (2–8):</label>
+            <input type="number" min="2" max="8" value="${slot.questionCount || 3}" data-action="question-count" data-slot="${idx}" />
+          </div>
+          ${sizeControls}
+          <button type="button" class="btn btn-secondary" data-action="regen-les-los" data-slot="${idx}">🎲 Ny tekst & spørsmål</button>
+        `;
+      } else if (slot.type === "forsta_ord") {
+        controlsDiv.innerHTML = `
+          <div class="inline-control">
+            <label>Antall begreper (2–10):</label>
+            <input type="number" min="2" max="10" value="${slot.count || 4}" data-action="vocab-count" data-slot="${idx}" />
+          </div>
+          ${sizeControls}
+          <button type="button" class="btn btn-secondary" data-action="regen-vocab" data-slot="${idx}">🎲 Nye ord & begreper</button>
+        `;
+      }
+
+      // Velger for 3 eller 6 bilder i Les og forstå
+      const lesCountSel = controlsDiv.querySelector(`[data-les-count="${idx}"]`);
+      if (lesCountSel) {
+        lesCountSel.addEventListener("change", (e) => {
+          const newCount = Number(e.target.value);
+          slot.count = newCount;
+          if (newCount === 6 && slot.items.length < 6) {
+            const usedKeys = new Set(slot.items.map((it) => it.key));
+            const available = (getGradeData().lesFigurKeys || Object.keys(window.SVG_BANK)).filter((k) => !usedKeys.has(k));
+            const extraKeys = shuffle(available.length >= 3 ? available : Object.keys(window.SVG_BANK)).slice(0, 6 - slot.items.length);
+            extraKeys.forEach((key) => {
+              slot.items.push({
+                type: "svg",
+                key,
+                tekst: window.SVG_BANK[key]?.standardTekst || ""
+              });
+            });
+          } else if (newCount === 3 && slot.items.length > 3) {
+            slot.items = slot.items.slice(0, 3);
+          }
+          renderSheet();
+        });
+      }
+
+      // Koble størrelsesvelgerne til arket (med automatisk plasskontroll)
+      const sizeSel = controlsDiv.querySelector(`[data-tb-slot-size="${idx}"]`);
+      if (sizeSel) {
+        sizeSel.addEventListener("change", (e) => {
+          currentTest.slots[idx].fontSize = e.target.value;
+          renderSheet({ type: "slot", index: idx });
+        });
+      }
+
+      const imgSizeSel = controlsDiv.querySelector(`[data-tb-les-img-size="${idx}"]`);
+      if (imgSizeSel) {
+        imgSizeSel.addEventListener("change", (e) => {
+          currentTest.slots[idx].imageSize = e.target.value;
+          renderSheet({ type: "image", index: idx });
+        });
+      }
+    });
+
+    setupSlotAccordions();
+  }
+
+  // Lytter for endring av oppgavetype i de 3 modulene
+  document.querySelectorAll(".slot-type-select").forEach((sel) => {
+    sel.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.slot);
+      currentTest.slots[idx] = createDefaultSlotData(e.target.value);
+      renderAll();
+    });
+  });
+
+  // Delegert lytter for alle kontroller inni modul-boksene
+  document.querySelector(".sidebar").addEventListener("input", (e) => {
+    const action = e.target.dataset.action;
+    if (!action) return;
+    const idx = Number(e.target.dataset.slot);
+    const slot = currentTest.slots[idx];
+
+    if (action === "ordkjede-ruter-words") {
+      const wordsCount = Number(e.target.value) || 3;
+      slot.wordsPerChain = wordsCount;
+      slot.items = generateWordChainsAsArrays(slot.count, wordsCount);
+      renderSheet();
+      return;
+    }
+
+    const min = Number(e.target.min) || 3;
+const max = Number(e.target.max) || 10;
+const val = Math.min(Math.max(Number(e.target.value) || min, min), max);
+
+    if (action === "oveord-count") {
+      slot.count = val;
+      renderSheet();
+    } else if (action === "ordkjede-count") {
+      while (slot.items.length < val) {
+        slot.items.push(shuffle(getGradeData().ordkjedeOrd).slice(0, 3).join(""));
+      }
+      slot.items = slot.items.slice(0, val);
+      slot.count = val;
+      renderSheet();
+    } else if (action === "ordkjede-ruter-count") {
+      while (slot.items.length < val) {
+        slot.items.push(...generateWordChainsAsArrays(1, slot.wordsPerChain || 3));
+      }
+      slot.items = slot.items.slice(0, val);
+      slot.count = val;
+      renderSheet();
+    } else if (action === "cloze-count") {
+      slot.blankCount = val;
+      renderSheet();
+    } else if (action === "question-count") {
+      const fallbackPool = getGradeData().lesOgLosBank[0].sporsmal;
+      while (slot.questions.length < val) {
+        slot.questions.push(fallbackPool[slot.questions.length % fallbackPool.length] || "Skriv ditt svar her:");
+      }
+      slot.questions = slot.questions.slice(0, val);
+      slot.questionCount = val;
+      renderSheet();
+} else if (action === "vocab-count") {
+  const bank = getGradeData().ordforstaelseBank;
+  while (slot.items.length < val) {
+    slot.items.push(prepareVocabItem(bank[slot.items.length % bank.length]));
+  }
+  slot.items = slot.items.slice(0, val);
+  slot.count = val;
+  renderSheet();
+}
+  });
+
+  document.querySelector(".sidebar").addEventListener("click", (e) => {
+    const action = e.target.dataset.action;
+    if (!action) return;
+    const idx = Number(e.target.dataset.slot);
+    const slot = currentTest.slots[idx];
+
+    if (action === "regen-ordkjeder") {
+      slot.items = Array.from({ length: slot.count }, () => shuffle(getGradeData().ordkjedeOrd).slice(0, 3).join(""));
+      renderSheet();
+    } else if (action === "regen-ordkjeder-ruter") {
+      slot.items = generateWordChainsAsArrays(slot.count, slot.wordsPerChain || 3);
+      renderSheet();
+    } else if (action === "open-svg-modal") {
+      openSvgModal(idx, 0);
+    } else if (action === "regen-les-forsta") {
+      const keys = shuffle(getGradeData().lesFigurKeys || Object.keys(window.SVG_BANK)).slice(0, 3);
+      slot.items = keys.map((key) => ({ type: "svg", key, tekst: window.SVG_BANK[key].standardTekst }));
+      renderSheet();
+    } else if (action === "regen-cloze") {
+      slot.rawText = shuffle(getGradeData().luketekster)[0];
+      renderSheet();
+    } else if (action === "regen-les-los") {
+      const sample = shuffle(getGradeData().lesOgLosBank)[0];
+      slot.passage = sample.tekst;
+      slot.questions = sample.sporsmal.slice(0, slot.questionCount);
+      renderSheet();
+} else if (action === "regen-vocab") {
+  slot.items = shuffle(getGradeData().ordforstaelseBank).slice(0, slot.count).map(prepareVocabItem);
+  renderSheet();
+}
+  });
+
+// --- MODAL FOR LES OG FORSTÅ (FIGURER + OPPLASTING AV EGET BILDE) ---
+  let modalBackupItems = null;
+
+  function renderModalSlots() {
+    const slot = currentTest.slots[activeModalTarget.slotIndex];
+    if (!slot || slot.type !== "les_forsta") return;
+
+    modalSlotsBar.innerHTML = "";
+    slot.items.forEach((item, idx) => {
+      const isCustom = item.type === "custom";
+      const info = isCustom
+        ? { navn: item.navn || "Eget bilde", visual: `<img src="${item.src}" alt="Eget bilde" />` }
+        : { navn: window.SVG_BANK[item.key]?.navn || "Figur", visual: renderVisualHTML(item.key) };
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `modal-slot-card ${activeModalTarget.cardIndex === idx ? "active-slot" : ""}`;
+      btn.innerHTML = `
+        ${info.visual}
+        <div class="modal-slot-info">
+          <span class="modal-slot-label">Rute ${idx + 1}</span>
+          <span class="modal-slot-name">${info.navn}</span>
+        </div>
+      `;
+      btn.addEventListener("click", () => {
+        activeModalTarget.cardIndex = idx;
+        renderModalSlots();
+        renderModalGallery(svgSearchInput.value);
+      });
+      modalSlotsBar.appendChild(btn);
+    });
+  }
+
+  function renderModalGallery(filterText = "") {
+    const slot = currentTest.slots[activeModalTarget.slotIndex];
+    const currentItem = slot?.items[activeModalTarget.cardIndex];
+    const query = filterText.trim().toLowerCase();
+
+    svgGalleryGrid.innerHTML = "";
+    Object.entries(window.SVG_BANK)
+      .sort(([, a], [, b]) => a.navn.localeCompare(b.navn, "nb"))
+      .forEach(([key, item]) => {
+        if (query && !item.navn.toLowerCase().includes(query)) return;
+
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = `svg-gallery-item ${currentItem?.type === "svg" && currentItem.key === key ? "active" : ""}`;
+        card.innerHTML = `${renderVisualHTML(key)}<span>${item.navn}</span>`;
+
+        card.addEventListener("click", () => {
+          slot.items[activeModalTarget.cardIndex] = {
+            type: "svg",
+            key,
+            tekst: item.standardTekst
+          };
+          renderSheet();
+
+          if (activeModalTarget.cardIndex < slot.items.length - 1) {
+            activeModalTarget.cardIndex += 1;
+          }
+          renderModalSlots();
+          renderModalGallery(svgSearchInput.value);
+        });
+
+        svgGalleryGrid.appendChild(card);
+      });
+  }
+
+  function openSvgModal(slotIndex, cardIndex = 0) {
+    const slot = currentTest.slots[slotIndex];
+    modalBackupItems = slot ? deepClone(slot.items) : null;
+    activeModalTarget = { slotIndex, cardIndex };
+    svgSearchInput.value = "";
+    renderModalSlots();
+    renderModalGallery();
+    svgModal.classList.remove("hidden");
+  }
+
+  function confirmSvgModal() {
+    modalBackupItems = null;
+    svgModal.classList.add("hidden");
+  }
+
+  function cancelSvgModal() {
+    const slot = currentTest.slots[activeModalTarget.slotIndex];
+    if (slot && modalBackupItems) {
+      slot.items = modalBackupItems;
+      renderSheet();
+    }
+    modalBackupItems = null;
+    svgModal.classList.add("hidden");
+  }
+
+  // Opplasting av eget bilde fra brukerens PC
+  customImageUpload.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const slot = currentTest.slots[activeModalTarget.slotIndex];
+      slot.items[activeModalTarget.cardIndex] = {
+        type: "custom",
+        navn: file.name.replace(/\.[^/.]+$/, ""),
+        src: evt.target.result,
+        tekst: "Skriv tekst til bildet her."
+      };
+      renderSheet();
+
+      if (activeModalTarget.cardIndex < slot.items.length - 1) {
+        activeModalTarget.cardIndex += 1;
+      }
+      renderModalSlots();
+      renderModalGallery(svgSearchInput.value);
+      customImageUpload.value = "";
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById("btn-ok-modal").addEventListener("click", confirmSvgModal);
+  document.getElementById("btn-cancel-modal").addEventListener("click", cancelSvgModal);
+  document.getElementById("btn-close-modal").addEventListener("click", cancelSvgModal);
+  svgModal.addEventListener("click", (e) => {
+    if (e.target === svgModal) cancelSvgModal();
+  });
+  svgSearchInput.addEventListener("input", (e) => renderModalGallery(e.target.value));
+
+
+// --- OPPRETT STANDARDDATA FOR EN MATTE-MODUL ---
+// Genererer tallpar (a, b) ut fra min/max og tierovergang (Av/På)
+  function generateArithmeticPairs(count, op, minVal, maxVal, regroupping) {
+    const low = Math.max(0, Math.min(minVal, maxVal));
+    const high = Math.max(low + 1, Math.max(minVal, maxVal));
+    const results = [];
+
+    for (let i = 0; i < count; i++) {
+      let chosen = null;
+
+      for (let attempt = 0; attempt < 150; attempt++) {
+        let a, b;
+        if (op === "+") {
+          a = randInt(low, high);
+          b = randInt(low, high);
+          if (a + b > high) continue; // Holder også summen innenfor største tall (f.eks. 0–10 eller 0–20)
+          const crossesTen = (a % 10) + (b % 10) >= 10;
+          if (!regroupping && crossesTen) continue;
+          if (regroupping && !crossesTen && attempt < 110) continue;
+          chosen = { a, b, op: "+" };
+          break;
+        } else {
+          a = randInt(low, high);
+          b = randInt(low, a); // Sikrer at svaret >= 0
+          const borrowsTen = (a % 10) < (b % 10);
+          if (!regroupping && borrowsTen) continue;
+          if (regroupping && !borrowsTen && attempt < 110) continue;
+          chosen = { a, b, op: "-" };
+          break;
+        }
+      }
+
+      // Reserve hvis kombinasjonen er helt umulig (f.eks. tierovergang På i 0–10)
+      if (!chosen) {
+        if (op === "+") {
+          const a = randInt(low, Math.floor(high / 2));
+          const b = randInt(low, high - a);
+          chosen = { a, b, op: "+" };
+        } else {
+          const a = randInt(low, high);
+          const b = randInt(low, a);
+          chosen = { a, b, op: "-" };
+        }
+      }
+      results.push(chosen);
+    }
+
+    return results;
+  }
+
+// Hjelpefunksjon som skriver ethvert tall (0–999) om til norsk tallord med stor forbokstav
+  function numberToNorwegianWord(n) {
+    const ones = [
+      "null", "en", "to", "tre", "fire", "fem", "seks", "sju", "åtte", "ni",
+      "ti", "elleve", "tolv", "tretten", "fjorten", "femten", "seksten", "sytten", "atten", "nitten"
+    ];
+    const tens = ["", "", "tjue", "tretti", "førti", "femti", "seksti", "sytti", "åtti", "nitti"];
+
+    function build(num) {
+      if (num < 20) return ones[num];
+      if (num < 100) {
+        const t = Math.floor(num / 10);
+        const o = num % 10;
+        return o === 0 ? tens[t] : `${tens[t]}${ones[o]}`;
+      }
+      if (num < 1000) {
+        const h = Math.floor(num / 100);
+        const rest = num % 100;
+        const prefix = h === 1 ? "ett hundre" : `${ones[h]} hundre`;
+        return rest === 0 ? prefix : `${prefix} og ${build(rest)}`;
+      }
+      return String(num);
+    }
+
+    const word = build(n);
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  }
+
+
+// --- OPPRETT / OPPDATER DATA FOR EN MATTE-MODUL (BEHOLDER EKSISTERENDE TALL VED INNSTILLINGSENDRING) ---
+  function createDefaultMathSlotData(type, existingSlot = null) {
+    if (type === "none") {
+      return { type: "none" };
+    }
+
+    const forceNew = Boolean(existingSlot?.forceNew);
+    const prevItems = !forceNew && existingSlot?.type === type && Array.isArray(existingSlot.items) ? existingSlot.items : [];
+
+    const isVertical = type === "vertical_add" || type === "vertical_sub";
+    const defaultMin = isVertical ? 11 : 0;
+    const defaultMax = isVertical ? 99 : 20;
+    const defaultCarry = isVertical ? true : false;
+
+    const minNum = existingSlot?.minNum !== undefined ? Number(existingSlot.minNum) : defaultMin;
+    const maxNum = existingSlot?.maxNum !== undefined ? Number(existingSlot.maxNum) : defaultMax;
+    const regroupping = existingSlot?.regroupping !== undefined ? Boolean(existingSlot.regroupping) : defaultCarry;
+
+    if (type === "place_value") {
+      const count = existingSlot?.count || 8;
+      const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 10;
+      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Number(existingSlot.maxNum)) : 99;
+      const kept = prevItems.filter((it) => it.total >= minVal && it.total <= maxVal).slice(0, count);
+      const needed = count - kept.length;
+      const extra = Array.from({ length: needed }, (_, i) => {
+        const total = randInt(minVal, maxVal);
+        const ones = total % 10;
+        const tens = total - ones;
+        return { total, tens, ones, hideTens: (kept.length + i) % 2 === 0 };
+      });
+      return { type: "place_value", count, minNum: minVal, maxNum: maxVal, items: [...kept, ...extra], fontSize: existingSlot?.fontSize || "medium" };
+    }
+
+    if (type === "horizontal_add" || type === "horizontal_sub") {
+      const op = type === "horizontal_add" ? "+" : "-";
+      const headingObj = { type, count: existingSlot?.count || 8, minNum, maxNum, regroupping, fontSize: existingSlot?.fontSize || "medium" };
+      const count = headingObj.count;
+      const kept = prevItems.filter((eq) => {
+        const m = String(eq).match(/(\d+)\s*([+-])\s*(\d+)/);
+        if (!m || m[2] !== op) return false;
+        const a = Number(m[1]), b = Number(m[3]);
+        return a >= minNum && a <= maxNum && b >= minNum && b <= maxNum;
+      }).slice(0, count);
+      const needed = count - kept.length;
+      const extra = needed > 0 ? generateArithmeticPairs(needed, op, minNum, maxNum, regroupping).map((p) => `${p.a} ${op} ${p.b} =`) : [];
+      return { ...headingObj, items: [...kept, ...extra] };
+    }
+
+    if (type === "equations") {
+      const count = existingSlot?.count || 6;
+      const opMode = existingSlot?.opMode || "mixed";
+      const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 1;
+      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal + 2, Number(existingSlot.maxNum)) : 15;
+
+      const kept = prevItems.filter((eq) => {
+        const inRange = [eq.a, eq.b, eq.c, eq.d].every((n) => n >= minVal && n <= maxVal);
+        const opOk = opMode === "mixed" || (opMode === "add" && eq.leftOp === "+" && eq.rightOp === "+") || (opMode === "sub" && eq.leftOp === "-" && eq.rightOp === "-");
+        return inRange && opOk;
+      }).slice(0, count);
+
+      const needed = count - kept.length;
+      const extra = Array.from({ length: needed }, () => {
+        const pickOp = () => (opMode === "add" ? "+" : opMode === "sub" ? "-" : randInt(0, 1) === 0 ? "+" : "-");
+        let leftOp = pickOp(), rightOp = pickOp(), a, b, c, d, target, safety = 0;
+        while (safety < 100) {
+          safety++;
+          leftOp = pickOp();
+          rightOp = pickOp();
+          if (leftOp === "+") {
+            a = randInt(minVal, Math.max(minVal, maxVal - minVal));
+            b = randInt(minVal, Math.max(minVal, maxVal - a));
+            target = a + b;
+          } else {
+            a = randInt(Math.max(minVal + 1, minVal * 2), maxVal);
+            b = randInt(minVal, Math.max(minVal, a - minVal));
+            target = a - b;
+          }
+          if (rightOp === "+") {
+            if (target < minVal * 2) continue;
+            c = randInt(minVal, target - minVal);
+            d = target - c;
+            if (d < minVal || d > maxVal) continue;
+          } else {
+            c = randInt(target + minVal, Math.max(target + minVal, maxVal));
+            d = c - target;
+            if (c > maxVal || d < minVal || d > maxVal) continue;
+          }
+          if (leftOp === rightOp && a === c && b === d) continue;
+          break;
+        }
+        if (target === undefined || d === undefined) {
+          leftOp = "+"; rightOp = "+"; a = 3; b = 4; c = 5; d = 2;
+        }
+        return { a, leftOp, b, c, rightOp, d, blankPos: randInt(0, 3) };
+      });
+
+      return { type: "equations", count, opMode, minNum: minVal, maxNum: maxVal, items: [...kept, ...extra], fontSize: existingSlot?.fontSize || "medium" };
+    }
+
+    if (type === "vertical_add" || type === "vertical_sub") {
+      const op = type === "vertical_add" ? "+" : "-";
+      const count = existingSlot?.count || 8;
+      const kept = prevItems.filter((p) => p.op === op && p.a >= minNum && p.a <= maxNum && p.b >= minNum && p.b <= maxNum).slice(0, count);
+      const needed = count - kept.length;
+      const extra = needed > 0 ? generateArithmeticPairs(needed, op, minNum, maxNum, regroupping) : [];
+      return { type, count, minNum, maxNum, regroupping, items: [...kept, ...extra], fontSize: existingSlot?.fontSize || "medium" };
+    }
+
+    if (type === "neighbors") {
+      const count = existingSlot?.count || 6;
+      const neighborCount = existingSlot?.neighborCount === 1 ? 1 : 2;
+      const givenPos = existingSlot?.givenPos || (neighborCount === 2 ? "middle" : "first");
+      const totalBoxes = neighborCount + 1;
+
+      const rawMin = existingSlot?.minNum !== undefined ? Number(existingSlot.minNum) : 1;
+      const rawMax = existingSlot?.maxNum !== undefined ? Number(existingSlot.maxNum) : 100;
+      const minVal = Math.max(0, Math.min(rawMin, rawMax));
+      const maxVal = Math.max(minVal + totalBoxes - 1, rawMax);
+      const maxStart = maxVal - (totalBoxes - 1);
+
+      const resolveGivenIdx = () => {
+        let pos = givenPos;
+        if (pos === "random") {
+          const choices = neighborCount === 2 ? ["first", "middle", "last"] : ["first", "last"];
+          pos = choices[randInt(0, choices.length - 1)];
+        }
+        return pos === "first" ? 0 : pos === "last" ? totalBoxes - 1 : 1;
+      };
+
+      const kept = prevItems
+        .map((item) => {
+          const baseNums = typeof item === "number" ? [item - 1, item, item + 1] : item.nums;
+          const start = baseNums[0];
+          if (start < minVal || start > maxStart) return null;
+          const nums = Array.from({ length: totalBoxes }, (_, i) => start + i);
+          const givenIndex = givenPos === "random" && item.givenIndex < totalBoxes ? item.givenIndex : resolveGivenIdx();
+          return { nums, givenIndex };
+        })
+        .filter(Boolean)
+        .slice(0, count);
+
+      const needed = count - kept.length;
+      const extra = Array.from({ length: needed }, () => {
+        const start = randInt(minVal, maxStart);
+        const nums = Array.from({ length: totalBoxes }, (_, i) => start + i);
+        return { nums, givenIndex: resolveGivenIdx() };
+      });
+
+      return { type: "neighbors", count, neighborCount, givenPos, minNum: minVal, maxNum: maxVal, items: [...kept, ...extra], fontSize: existingSlot?.fontSize || "medium" };
+    }
+
+if (type === "sequences") {
+      const count = existingSlot?.count || 3;
+      const cellCount = Math.min(8, Math.max(4, Number(existingSlot?.cellCount) || 5));
+      const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 1;
+      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal + (cellCount - 1), Number(existingSlot.maxNum)) : 50;
+
+      const kept = prevItems
+        .map((seq) => {
+          if (!Array.isArray(seq) || seq.length < 2) return null;
+          const start = seq[0];
+          const step = seq[1] - seq[0];
+          const end = start + step * (cellCount - 1);
+          if (start < minVal || end > maxVal) return null;
+          return Array.from({ length: cellCount }, (_, idx) => start + step * idx);
+        })
+        .filter(Boolean)
+        .slice(0, count);
+
+      const needed = count - kept.length;
+      const steps = [2, 5, 10, 1];
+      const extra = Array.from({ length: needed }, (_, i) => {
+        const preferredStep = steps[(kept.length + i) % steps.length];
+        const validSteps = [preferredStep, 10, 5, 2, 1].filter((s) => minVal + s * (cellCount - 1) <= maxVal);
+        const step = validSteps.length ? validSteps[0] : 1;
+        const maxStart = Math.max(minVal, maxVal - step * (cellCount - 1));
+        const start = randInt(minVal, maxStart);
+        return Array.from({ length: cellCount }, (_, idx) => start + step * idx);
+      });
+
+      return {
+        type: "sequences",
+        count,
+        cellCount,
+        minNum: minVal,
+        maxNum: maxVal,
+        items: [...kept, ...extra],
+        givenMap: forceNew ? null : (existingSlot?.givenMap || null),
+        fontSize: existingSlot?.fontSize || "medium"
+      };
+    }
+
+    if (type === "number_words") {
+      const count = existingSlot?.count || 6;
+      const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 1;
+      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Number(existingSlot.maxNum)) : 99;
+      const validWords = new Set();
+      for (let n = minVal; n <= maxVal; n++) validWords.add(numberToNorwegianWord(n));
+
+      const kept = prevItems.filter((w) => validWords.has(w)).slice(0, count);
+      const needed = count - kept.length;
+      const poolSize = maxVal - minVal + 1;
+      const chosenWords = [...kept];
+      let safety = 0;
+      while (chosenWords.length < count && safety < 300) {
+        safety++;
+        const w = numberToNorwegianWord(randInt(minVal, maxVal));
+        if (poolSize >= count && chosenWords.includes(w)) continue;
+        chosenWords.push(w);
+      }
+      return { type: "number_words", count, minNum: minVal, maxNum: maxVal, items: chosenWords, fontSize: existingSlot?.fontSize || "medium" };
+    }
+
+if (type === "even_odd") {
+      const count = existingSlot?.count || 10;
+      const target = existingSlot?.target || "even";
+      const layout = existingSlot?.layout || "grid";
+      const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 3;
+      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Number(existingSlot.maxNum)) : 98;
+      const kept = prevItems.filter((n) => n >= minVal && n <= maxVal).slice(0, count);
+      const needed = count - kept.length;
+      const extra = Array.from({ length: needed }, () => randInt(minVal, maxVal));
+      const items = [...kept, ...extra];
+
+      const generateCloudPositions = (n) => {
+        const cols = n <= 6 ? 3 : n <= 12 ? 4 : 5;
+        const rows = Math.ceil(n / cols);
+        const cells = Array.from({ length: rows * cols }, (_, i) => i);
+        for (let i = cells.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [cells[i], cells[j]] = [cells[j], cells[i]];
+        }
+        const xPad = 11;
+        const yPad = 16;
+        const cellW = (100 - xPad * 2) / cols;
+        const cellH = (100 - yPad * 2) / rows;
+        return Array.from({ length: n }, (_, idx) => {
+          const cell = cells[idx];
+          const c = cell % cols;
+          const r = Math.floor(cell / cols);
+          const jitterX = (Math.random() - 0.5) * cellW * 0.55;
+          const jitterY = (Math.random() - 0.5) * cellH * 0.55;
+          return {
+            x: Number((xPad + (c + 0.5) * cellW + jitterX).toFixed(1)),
+            y: Number((yPad + (r + 0.5) * cellH + jitterY).toFixed(1)),
+            rot: Math.floor(Math.random() * 17) - 8
+          };
+        });
+      };
+
+      const prevPos = Array.isArray(existingSlot?.positions) ? existingSlot.positions : [];
+      const positions =
+        prevPos.length === items.length && needed === 0
+          ? prevPos
+          : generateCloudPositions(items.length);
+
+      return {
+        type: "even_odd",
+        count,
+        target,
+        layout,
+        minNum: minVal,
+        maxNum: maxVal,
+        items,
+        positions,
+        fontSize: existingSlot?.fontSize || "medium"
+      };
+    }
+  }
+
+
+  function generateMathData() {
+    migrateLegacyMathSlots(currentTest);
+    currentTest.mathSlots = currentTest.mathSlots.map((slot) => createDefaultMathSlotData(slot.type, slot));
+  }
+
+  // --- VENSTREMENY: BYGG KONTROLLER FOR DE 3 MATTEPLASSENE ---
+const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "vertical_sub"];
+
+
+// --- VENSTREMENY: BYGG KONTROLLER FOR DE 3 MATTEPLASSENE ---
+  function renderMathSidebarSlots() {
+    migrateLegacyMathSlots(currentTest);
+    currentTest.mathSlots.forEach((slot, idx) => {
+      const typeSelect = document.getElementById(`math-slot-type-${idx}`);
+      const controlsDiv = document.getElementById(`math-slot-controls-${idx}`);
+      if (!typeSelect || !controlsDiv) return;
+
+      typeSelect.innerHTML = MATH_TASK_TYPES.map(
+        (t) => `<option value="${t.id}" ${t.id === slot.type ? "selected" : ""}>${t.label}</option>`
+      ).join("");
+
+      if (slot.type === "none") {
+        controlsDiv.innerHTML = "";
+        return;
+      }
+
+      const limits = {
+        place_value: [2, 16],
+        horizontal_add: [2, 16],
+        horizontal_sub: [2, 16],
+        vertical_add: [2, 16],
+        vertical_sub: [2, 16],
+        neighbors: [2, 12],
+        sequences: [2, 12],
+        number_words: [2, 12],
+        even_odd: [2, 20],
+        equations: [2, 16]
+      };
+      const [minVal, maxVal] = limits[slot.type] || [2, 16];
+
+
+      const defaultRanges = {
+        place_value: [10, 99],
+        horizontal_add: [0, 20],
+        horizontal_sub: [0, 20],
+        vertical_add: [10, 89],
+        vertical_sub: [10, 89],
+        neighbors: [1, 100],
+        sequences: [1, 50],
+        number_words: [1, 20],
+        even_odd: [1, 50],
+        equations: [1, 15]
+      };
+      const [defMin, defMax] = defaultRanges[slot.type] || [0, 20];
+      const curMin = slot.minNum !== undefined ? slot.minNum : defMin;
+      const curMax = slot.maxNum !== undefined ? slot.maxNum : defMax;
+
+      let extraControls = "";
+
+      if (ARITHMETIC_TYPES.includes(slot.type)) {
+        const hasCarry = Boolean(slot.regroupping);
+        extraControls = `
+          <div class="inline-control">
+            <label>Tierovergang:</label>
+            <select data-maction="math-carry" data-mslot="${idx}">
+              <option value="off" ${!hasCarry ? "selected" : ""}>Av</option>
+              <option value="on" ${hasCarry ? "selected" : ""}>På</option>
+            </select>
+          </div>
+        `;
+} else if (slot.type === "even_odd") {
+        extraControls = `
+          <div class="inline-control">
+            <label>Finn:</label>
+            <select data-maction="even-odd-target" data-mslot="${idx}">
+              <option value="even" ${slot.target !== "odd" ? "selected" : ""}>Partall</option>
+              <option value="odd" ${slot.target === "odd" ? "selected" : ""}>Oddetall</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Visning:</label>
+            <select data-maction="even-odd-layout" data-mslot="${idx}">
+              <option value="grid" ${slot.layout !== "box" ? "selected" : ""}>Rutenett</option>
+              <option value="box" ${slot.layout === "box" ? "selected" : ""}>Stor boks</option>
+            </select>
+          </div>
+        `;
+} else if (slot.type === "equations") {
+  const mode = slot.opMode || "mixed";
+  extraControls = `
+    <div class="inline-control">
+      <label>Regneart:</label>
+      <select data-maction="eq-opmode" data-mslot="${idx}">
+        <option value="mixed" ${mode === "mixed" ? "selected" : ""}>Blandet (+ og −)</option>
+        <option value="add" ${mode === "add" ? "selected" : ""}>Kun addisjon (+)</option>
+        <option value="sub" ${mode === "sub" ? "selected" : ""}>Kun subtraksjon (−)</option>
+      </select>
+    </div>
+  `;
+      } else if (slot.type === "neighbors") {
+        const nCount = slot.neighborCount === 1 ? 1 : 2;
+        const gPos = slot.givenPos || (nCount === 2 ? "middle" : "first");
+        extraControls = `
+          <div class="inline-control">
+            <label>Antall nabotall:</label>
+            <select data-maction="neighbor-count" data-mslot="${idx}">
+              <option value="1" ${nCount === 1 ? "selected" : ""}>1 nabotall (2 ruter)</option>
+              <option value="2" ${nCount === 2 ? "selected" : ""}>2 nabotall (3 ruter)</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Tallet som vises:</label>
+            <select data-maction="neighbor-pos" data-mslot="${idx}">
+              ${nCount === 2 ? `<option value="middle" ${gPos === "middle" ? "selected" : ""}>I midten</option>` : ""}
+              <option value="first" ${gPos === "first" ? "selected" : ""}>Først</option>
+              <option value="last" ${gPos === "last" ? "selected" : ""}>Sist</option>
+              <option value="random" ${gPos === "random" ? "selected" : ""}>Tilfeldig</option>
+            </select>
+          </div>
+        `;
+
+} else if (slot.type === "sequences") {
+        const cCount = slot.cellCount || 5;
+        extraControls = `
+          <div class="inline-control">
+            <label>Antall ruter per rekke:</label>
+            <select data-maction="seq-cells" data-mslot="${idx}">
+              ${[4, 5, 6, 7, 8]
+                .map((n) => `<option value="${n}" ${cCount === n ? "selected" : ""}>${n} ruter</option>`)
+                .join("")}
+            </select>
+          </div>
+        `;
+      }
+
+      controlsDiv.innerHTML = `
+        <div class="inline-control">
+          <label>Antall (${minVal}–${maxVal}):</label>
+          <input type="number" min="${minVal}" max="${maxVal}" value="${slot.count}" data-maction="math-count" data-mslot="${idx}" />
+        </div>
+        <div class="inline-control">
+          <label>Tallområde (min – maks):</label>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <input type="number" min="0" max="999" value="${curMin}" data-maction="math-min" data-mslot="${idx}" style="width:62px;" />
+            <span>–</span>
+            <input type="number" min="1" max="999" value="${curMax}" data-maction="math-max" data-mslot="${idx}" style="width:62px;" />
+          </div>
+        </div>
+        ${extraControls}
+<div class="inline-control">
+          <label>Skriftstørrelse:</label>
+          <select data-maction="math-slot-size" data-mslot="${idx}">${renderSizeOptions(slot.fontSize || currentTest.mathFontSize || "medium")}</select>
+        </div>
+        <button type="button" class="btn btn-secondary" data-maction="regen-math-slot" data-mslot="${idx}">🎲 Nye tall</button>
+      `;
+    });
+
+    setupSlotAccordions();
+  }
+
+  document.querySelectorAll(".math-slot-type-select").forEach((sel) => {
+    sel.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.mslot);
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(e.target.value);
+      renderAll();
+    });
+  });
+
+  document.querySelector(".sidebar").addEventListener("input", (e) => {
+    const maction = e.target.dataset.maction;
+    if (!maction) return;
+    const idx = Number(e.target.dataset.mslot);
+    const slot = currentTest.mathSlots[idx];
+
+if (maction === "even-odd-target") {
+      slot.target = e.target.value;
+      renderSheet();
+      return;
+    }
+
+    if (maction === "even-odd-layout") {
+      slot.layout = e.target.value;
+      if (slot.layout === "box" && (!Array.isArray(slot.positions) || slot.positions.length !== slot.items.length)) {
+        const refreshed = createDefaultMathSlotData("even_odd", slot);
+        slot.positions = refreshed.positions;
+      }
+      renderSheet();
+      return;
+    }
+if (maction === "math-slot-size") {
+      slot.fontSize = e.target.value;
+      renderSheet();
+      return;
+    }
+    if (maction === "neighbor-count") {
+      slot.neighborCount = Number(e.target.value) === 1 ? 1 : 2;
+      if (slot.neighborCount === 1 && slot.givenPos === "middle") {
+        slot.givenPos = "first";
+      }
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderAll();
+      return;
+    }
+
+    if (maction === "neighbor-pos") {
+      slot.givenPos = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
+if (maction === "seq-cells") {
+      slot.cellCount = Math.min(8, Math.max(4, Number(e.target.value) || 5));
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "math-carry") {
+      slot.regroupping = e.target.value === "on";
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+if (maction === "eq-opmode") {
+  slot.opMode = e.target.value;
+  currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+  renderSheet();
+  return;
+}
+
+    if (maction === "math-min") {
+      slot.minNum = Math.max(0, Number(e.target.value) || 0);
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "math-max") {
+      slot.maxNum = Math.max(1, Number(e.target.value) || 10);
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "math-count") {
+      const val = Math.min(Math.max(Number(e.target.value) || 4, Number(e.target.min)), Number(e.target.max));
+      slot.count = val;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+    }
+  });
+
+  document.querySelector(".sidebar").addEventListener("click", (e) => {
+    const maction = e.target.dataset.maction;
+    if (!maction) return;
+    const idx = Number(e.target.dataset.mslot);
+    const slot = currentTest.mathSlots[idx];
+
+if (maction === "regen-math-slot") {
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, { ...slot, forceNew: true });
+      renderSheet();
+    }
+  });
+
+
+// Hjelpefunksjon for å dele opp en ordkjede til fasit (f.eks. "tobåtlese" -> "to | båt | lese")
+  function formatWordChainAnswer(chainStr) {
+    const clean = String(chainStr || "").trim();
+    if (clean.includes(" ")) {
+      return clean.split(/\s+/).join(' <span class="answer-key-text">|</span> ');
+    }
+    const dict = (getGradeData().ordkjedeOrd || [])
+      .map((w) => w.toLowerCase())
+      .sort((a, b) => b.length - a.length);
+
+    function splitChain(str) {
+      if (!str) return [];
+      const lower = str.toLowerCase();
+      for (const word of dict) {
+        if (lower.startsWith(word)) {
+          const rest = splitChain(str.slice(word.length));
+          if (rest !== null) return [str.slice(0, word.length), ...rest];
+        }
+      }
+      return null;
+    }
+
+    const parts = splitChain(clean);
+    return parts ? parts.join(' <span class="answer-key-text">|</span> ') : clean;
+  }
+
+  // --- TEGN DE ULIKE MODULENE PÅ SIDE 1 ---
+  function renderSlotHTML(slot, slotIdx) {
+if (!slot || slot.type === "none") return "";
+    const activeSize = slot.fontSize && slot.fontSize !== "inherit" ? slot.fontSize : currentTest.fontSize || "medium";
+    const taskSizeClass = ` task-size-${activeSize}`;
+
+    if (slot.type === "oveord") {
+      const boxes = Array.from({ length: slot.count }, (_, i) => `<div class="oveord-box" contenteditable="true">${i + 1}</div>`).join("");
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Øveord.</div>
+          <div class="oveord-grid">${boxes}</div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "ordkjeder") {
+      const boxes = slot.items
+        .map(
+          (kjede, i) =>
+            `<div class="ordkjede-box" contenteditable="true" data-bind="ordkjede" data-slot="${slotIdx}" data-item="${i}">${
+              showAnswers ? formatWordChainAnswer(kjede) : kjede
+            }</div>`
+        )
+        .join("");
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Ordkjeder.</div>
+          <div class="ordkjeder-grid">${boxes}</div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "ordkjeder_ruter") {
+      const rows = slot.items
+        .map((wordsArr, i) => {
+          const cleanWords = Array.isArray(wordsArr) ? wordsArr : String(wordsArr).trim().split(/\s+/);
+          const colCount = Math.min(5, Math.max(3, cleanWords.length));
+          const blanks = Array.from({ length: colCount }, (_, bIdx) => {
+            const ansWord = showAnswers && cleanWords[bIdx] ? cleanWords[bIdx] : "";
+            return `<div class="ordkjede-rute-blank ${showAnswers ? "answer-key-text" : ""}" style="${
+              showAnswers ? "display:flex;align-items:center;justify-content:center;" : ""
+            }">${ansWord}</div>`;
+          }).join("");
+          return `
+            <div class="ordkjede-rute-row cols-${colCount}">
+              <div class="ordkjede-rute-word" contenteditable="true" data-bind="ordkjede-rute" data-slot="${slotIdx}" data-item="${i}" data-spaced="${cleanWords.join(" ")}" title="Klikk for å redigere ord (skill med mellomrom)">${cleanWords.join("")}</div>
+              ${blanks}
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Ordkjeder.</div>
+          <div class="ordkjede-ruter-grid">${rows}</div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "les_forsta") {
+      const imgSizeClass = ` img-size-${slot.imageSize || "medium"}`;
+      const cards = slot.items
+        .map((item, i) => {
+          const visual =
+            item.type === "custom"
+              ? `<img src="${item.src}" class="les-custom-img" alt="Bilde" />`
+              : renderVisualHTML(item.key, "les-custom-img");
+          return `
+            <div class="les-card">
+              <span class="les-number">${i + 1}</span>
+              <div class="les-visual-trigger" data-slot="${slotIdx}" data-card="${i}" title="Klikk for å bytte bilde/figur" style="cursor:pointer;">
+                ${visual}
+              </div>
+              <div class="les-text" contenteditable="true" data-bind="les-tekst" data-slot="${slotIdx}" data-item="${i}">${item.tekst}</div>
+            </div>
+          `;
+        })
+        .join("");
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Les og forstå.</div>
+          <div class="les-grid${imgSizeClass}">${cards}</div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "les_skriv") {
+      // Hent ut alle ord inne i [klammer] og gjør dem om til luker + ordbank
+      const extractedWords = [];
+      const renderedPassage = slot.rawText.replace(/\[([^\]]+)\]/g, (_, word) => {
+        extractedWords.push(word);
+        if (showAnswers) {
+          return `<span class="cloze-blank answer-key-text" style="display:inline-flex;align-items:center;justify-content:center;padding:0 6px;">${word}</span>`;
+        }
+        return `<span class="cloze-blank"></span>`;
+      });
+      const shuffledBank = shuffle(extractedWords);
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Les og skriv.</div>
+          <div class="word-bank-box">
+            ${shuffledBank.map((w) => `<span>${w}</span>`).join("")}
+          </div>
+          <div class="cloze-text-box">${renderedPassage}</div>
+          <div class="cloze-editor-note no-print">
+            Rediger tekst (sett <code>[ord]</code> rundt ordene som skal bli luker):
+            <div contenteditable="true" data-bind="cloze-raw" data-slot="${slotIdx}" style="background:#f8fafc; border:1px solid #cbd5e1; padding:4px 8px; margin-top:3px; color:#0f172a;">${slot.rawText}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "les_los") {
+      const qList = slot.questions
+        .map(
+          (q, i) => `
+          <div class="question-item">
+            <div contenteditable="true" data-bind="les-los-q" data-slot="${slotIdx}" data-item="${i}">${i + 1}. ${q}</div>
+            <div class="question-line"></div>
+          </div>
+        `
+        )
+        .join("");
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Les og løs.</div>
+          <div class="reading-passage-box" contenteditable="true" data-bind="les-los-passage" data-slot="${slotIdx}">${slot.passage}</div>
+          <div class="questions-list">${qList}</div>
+        </div>
+      `;
+    }
+
+if (slot.type === "forsta_ord") {
+      const rows = slot.items
+        .map((row, i) => {
+          // Hvis raden ikke allerede har en lagret fasit (f.eks. fra gammel lagret prøve),
+          // ta vare på fasiten (indeks 0 i originaldataene) og stokk alternativene én gang
+          if (row.fasit === undefined && Array.isArray(row.alternativer) && row.alternativer.length > 0) {
+            row.fasit = row.korrekt !== undefined ? row.korrekt : row.alternativer[0];
+            row.alternativer = shuffle([...row.alternativer]);
+          }
+
+          const correctVal = row.fasit !== undefined ? row.fasit : row.alternativer[0];
+          return `
+          <div class="vocab-row">
+            <div class="vocab-word" contenteditable="true" data-bind="vocab-word" data-slot="${slotIdx}" data-item="${i}">${row.ord}</div>
+            <div class="vocab-options">
+              ${row.alternativer
+                .map((alt, altIdx) => {
+                  const isCorrect = typeof correctVal === "number" ? altIdx === correctVal : alt === correctVal;
+                  return `<span class="${showAnswers && isCorrect ? "vocab-alt-correct" : ""}" contenteditable="true" data-bind="vocab-alt" data-slot="${slotIdx}" data-item="${i}" data-alt="${altIdx}">${alt}</span>`;
+                })
+                .join("")}
+            </div>
+          </div>
+        `;
+        })
+        .join("");
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Å forstå ord. (Sett strek under ordet som betyr det samme)</div>
+          <div class="vocab-list">${rows}</div>
+        </div>
+      `;
+    }
+
+    return "";
+  }
+
+
+// --- TEGN SIDE 2 (MATEMATIKK) ---
+  function renderMathSlotHTML(slot) {
+    if (!slot || slot.type === "none") return "";
+    const activeSize = slot.fontSize && slot.fontSize !== "inherit" ? slot.fontSize : currentTest.mathFontSize || "medium";
+    const taskSizeClass = ` task-size-${activeSize}`;
+
+    if (slot.type === "place_value") {
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Tiere og enere.</div>
+          <div class="math-grid-2col">
+            ${slot.items
+              .map((item) =>
+                item.hideTens
+                  ? `<div class="math-item" contenteditable="true">${item.total} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? item.tens : ""}</span> + ${item.ones}</div>`
+                  : `<div class="math-item" contenteditable="true">${item.total} = ${item.tens} + <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? item.ones : ""}</span></div>`
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "horizontal_add" || slot.type === "horizontal_sub") {
+      const heading = slot.type === "horizontal_add" ? "Addisjon." : "Subtraksjon.";
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">${heading}</div>
+          <div class="math-grid-2col">
+            ${slot.items
+              .map((eq) => {
+                const match = eq.match(/(\d+)\s*([+-])\s*(\d+)/);
+                const ans = match ? (match[2] === "+" ? Number(match[1]) + Number(match[3]) : Number(match[1]) - Number(match[3])) : "";
+                return `<div class="math-item" contenteditable="true">${eq} <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? ans : ""}</span></div>`;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "vertical_add" || slot.type === "vertical_sub") {
+      const renderDigitsWithHints = (val, hints = [], crossed = []) => {
+        const str = String(val);
+        return str
+          .split("")
+          .map((d, idx) => {
+            const posFromRight = str.length - 1 - idx;
+            const hint = showAnswers && hints[posFromRight] ? `<span class="v-hint">${hints[posFromRight]}</span>` : "";
+            const isCrossed = showAnswers && crossed[posFromRight];
+            return `<span class="v-digit ${isCrossed ? "v-crossed" : ""}">${hint}${d}</span>`;
+          })
+          .join("");
+      };
+
+      const renderAnswerDigits = (val) =>
+        String(val)
+          .split("")
+          .map((d) => `<span class="v-digit">${d}</span>`)
+          .join("");
+
+      const getSteps = (a, b, op) => {
+        const len = Math.max(String(a).length, String(b).length);
+        const dA = String(a).padStart(len, "0").split("").map(Number).reverse();
+        const dB = String(b).padStart(len, "0").split("").map(Number).reverse();
+        const hints = [];
+        const crossed = [];
+
+        if (op === "+") {
+          let carry = 0;
+          for (let i = 0; i < len; i++) {
+            const sum = dA[i] + dB[i] + carry;
+            if (sum >= 10) {
+              carry = Math.floor(sum / 10);
+              hints[i + 1] = String(carry);
+            } else {
+              carry = 0;
+            }
+          }
+        } else {
+          for (let i = 0; i < len; i++) {
+            if (dA[i] < dB[i]) {
+              hints[i] = "10";
+              let j = i + 1;
+              while (j < len && dA[j] === 0) {
+                crossed[j] = true;
+                hints[j] = "9";
+                dA[j] = 9;
+                j++;
+              }
+              if (j < len) {
+                crossed[j] = true;
+                dA[j] -= 1;
+              }
+            }
+          }
+        }
+        return { hints, crossed };
+      };
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Regn ut disse stykkene.</div>
+          <div class="vertical-math-grid">
+            ${slot.items
+              .map((p) => {
+                const aNum = Number(p.a);
+                const bNum = Number(p.b);
+                const ans = p.op === "+" ? aNum + bNum : aNum - bNum;
+                const { hints, crossed } = getSteps(aNum, bNum, p.op);
+                return `
+                  <div class="vertical-problem">
+                    <div class="v-row v-top-row">
+                      <div class="v-digits v-num-edit" contenteditable="true" data-vpart="a">${renderDigitsWithHints(p.a, hints, crossed)}</div>
+                    </div>
+                    <div class="bottom-row">
+                      <span class="v-op">${p.op}</span>
+                      <div class="v-digits v-num-edit" contenteditable="true" data-vpart="b">${renderDigitsWithHints(p.b)}</div>
+                    </div>
+                    <div class="answer-space ${showAnswers ? "vertical-answer" : ""}">
+                      ${showAnswers ? renderAnswerDigits(ans) : ""}
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "neighbors") {
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Skriv nabotallene.</div>
+          <div class="neighbors-grid">
+            ${slot.items
+              .map((item) => {
+                const entry = typeof item === "number" ? { nums: [item - 1, item, item + 1], givenIndex: 1 } : item;
+                const boxes = entry.nums
+                  .map((num, bIdx) => {
+                    if (bIdx === entry.givenIndex) {
+                      return `<span class="neighbor-box given" contenteditable="true">${num}</span>`;
+                    }
+                    return `<span class="neighbor-box ${showAnswers ? "answer-filled" : ""}" contenteditable="true">${showAnswers ? num : ""}</span>`;
+                  })
+                  .join("");
+                return `<div class="neighbor-group">${boxes}</div>`;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "equations") {
+      const renderPart = (val, isBlank) => {
+        if (!isBlank) return val;
+        return `<span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? val : ""}</span>`;
+      };
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Regn ut.</div>
+          <div class="math-grid-2col">
+            ${slot.items
+              .map((eq) => {
+                const p0 = renderPart(eq.a, eq.blankPos === 0);
+                const p1 = renderPart(eq.b, eq.blankPos === 1);
+                const p2 = renderPart(eq.c, eq.blankPos === 2);
+                const p3 = renderPart(eq.d, eq.blankPos === 3);
+                return `<div class="math-item" contenteditable="true">${p0} ${eq.leftOp} ${p1} = ${p2} ${eq.rightOp} ${p3}</div>`;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "sequences") {
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Sett inn tall i tallrekkene.</div>
+          ${slot.items
+            .map((seq, rIdx) => {
+              const defaultGiven = seq.length >= 7 ? [0, 2, 5] : [0, 2];
+              const given = Array.isArray(slot.givenMap?.[rIdx]) ? slot.givenMap[rIdx] : defaultGiven;
+              return `<div class="number-sequence">${seq
+                .map((num, idx) => {
+                  const isGiven = given.includes(idx);
+                  if (isGiven) return `<div class="seq-cell" contenteditable="true">${num}</div>`;
+                  return `<div class="seq-cell ${showAnswers ? "answer-filled" : ""}" contenteditable="true">${showAnswers ? num : ""}</div>`;
+                })
+                .join("")}</div>`;
+            })
+            .join("")}
+        </div>
+      `;
+    }
+
+    if (slot.type === "number_words") {
+      const wordMap = {
+        null: 0, en: 1, ett: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, åtte: 8, ni: 9,
+        ti: 10, elleve: 11, tolv: 12, tretten: 13, fjorten: 14, femten: 15, seksten: 16, sytten: 17, atten: 18, nitten: 19,
+        tjue: 20, tretti: 30, førti: 40, femti: 50, seksti: 60, sytti: 70, åtti: 80, nitti: 90
+      };
+      const parseWord = (w) => {
+        const clean = w.toLowerCase().trim();
+        if (wordMap[clean] !== undefined) return wordMap[clean];
+        for (const [tWord, tVal] of Object.entries(wordMap)) {
+          if (tVal >= 20 && clean.startsWith(tWord)) {
+            const rest = clean.slice(tWord.length);
+            if (wordMap[rest] !== undefined) return tVal + wordMap[rest];
+          }
+        }
+        return "";
+      };
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Skriv tallet.</div>
+          <div class="number-words-grid">
+            ${slot.items
+              .map((ord) => {
+                const val = showAnswers ? parseWord(ord) : "";
+                return `<div class="math-item" contenteditable="true">${ord} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${val}</span></div>`;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "even_odd") {
+      const wantOdd = slot.target === "odd";
+      const label = wantOdd ? "oddetallene" : "partallene";
+      const isBox = slot.layout === "box";
+
+      if (isBox) {
+        const positions = Array.isArray(slot.positions) ? slot.positions : [];
+        return `
+          <div class="sheet-section${taskSizeClass}">
+            <div class="section-title" contenteditable="true">Sett ring rundt alle ${label}.</div>
+            <div class="number-cloud-box">${slot.items
+              .map((n, i) => {
+                const isMatch = wantOdd ? Number(n) % 2 !== 0 : Number(n) % 2 === 0;
+                const pos = positions[i] || { x: 15 + ((i * 19) % 70), y: 25 + ((i * 23) % 55), rot: 0 };
+                return `<div class="cloud-scatter-item ${showAnswers && isMatch ? "even-odd-match" : ""}" style="left:${pos.x}%; top:${pos.y}%; --rot:${pos.rot}deg;" contenteditable="true">${n}</div>`;
+              })
+              .join("")}</div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Sett ring rundt alle ${label}.</div>
+          <div class="number-cloud">${slot.items
+            .map((n) => {
+              const isMatch = wantOdd ? Number(n) % 2 !== 0 : Number(n) % 2 === 0;
+              return `<div class="${showAnswers && isMatch ? "even-odd-match" : ""}" contenteditable="true">${n}</div>`;
+            })
+            .join("")}</div>
+        </div>
+      `;
+    }
+
+    return "";
+  }
+
+  function renderMathContent() {
+    migrateLegacyMathSlots(currentTest);
+    return currentTest.mathSlots.map((slot) => renderMathSlotHTML(slot)).join("");
+  }
+
+
+const TASK_LABELS = {
+    oveord: "Øveord",
+    ordkjeder: "Ordkjeder",
+    ordkjeder_ruter: "Ordkjeder - ruter",
+    les_forsta: "Les og forstå",
+    les_skriv: "Les og skriv",
+    les_los: "Les og løs",
+    forsta_ord: "Å forstå ord"
+  };
+
+  function renderSizeOptions(selectedVal) {
+    return `
+      <option value="small" ${selectedVal === "small" ? "selected" : ""}>Liten</option>
+      <option value="medium" ${selectedVal === "medium" ? "selected" : ""}>Middels</option>
+      <option value="large" ${selectedVal === "large" ? "selected" : ""}>Stor</option>
+      <option value="xlarge" ${selectedVal === "xlarge" ? "selected" : ""}>Ekstra stor</option>
+    `;
+  }
+
+  function renderFontOptions(selectedVal) {
+    return `
+      <option value="trykkskrift" ${selectedVal === "trykkskrift" ? "selected" : ""}>Trykkskrift</option>
+      <option value="stavskrift" ${selectedVal === "stavskrift" ? "selected" : ""}>Stavskrift</option>
+      <option value="comic" ${selectedVal === "comic" ? "selected" : ""}>Skole-løkkeskrift (Comic)</option>
+      <option value="arial" ${selectedVal === "arial" ? "selected" : ""}>Enkel boktrykk (Arial)</option>
+      <option value="verdana" ${selectedVal === "verdana" ? "selected" : ""}>Bred og tydelig (Verdana)</option>
+    `;
+  }
+
+  // Åpner riktig seksjon i venstremenyen (2 = Norsk, 3 = Matte) uten å lage evig loop
+  function syncAccordionToPage(pageNum) {
+    const targetAccordion = pageNum === 2 ? "3" : "2";
+    document.querySelectorAll(".accordion-item").forEach((item) => {
+      if (item.dataset.accordion === targetAccordion) {
+        item.classList.remove("collapsed");
+        item.querySelector(".accordion-icon").textContent = "▼";
+      } else {
+        item.classList.add("collapsed");
+        item.querySelector(".accordion-icon").textContent = "▶";
+      }
+    });
+  }
+
+
+const SIZE_ORDER = ["small", "medium", "large", "xlarge"];
+
+  function isPage1Overflowing() {
+    const page1 = sheetContainer.querySelector('.a4-page[data-page="1"]');
+    if (!page1) return false;
+    const inner = page1.firstElementChild;
+    const style = window.getComputedStyle(page1);
+    const availableHeight = page1.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    return inner.scrollHeight > availableHeight + 1;
+  }
+
+  function enforcePage1Fit(preferredTarget) {
+    // 1. Hvis brukeren nettopp økte en konkret innstilling og det ble for trangt, skaler den ned først
+    while (isPage1Overflowing() && preferredTarget) {
+      if (preferredTarget.type === "slot") {
+        const slot = currentTest.slots[preferredTarget.index];
+        const idx = SIZE_ORDER.indexOf(slot.fontSize || "medium");
+        if (idx > 0) {
+          slot.fontSize = SIZE_ORDER[idx - 1];
+          renderSheetBodyOnly();
+        } else {
+          break;
+        }
+      } else if (preferredTarget.type === "image") {
+        const lesSlot = currentTest.slots.find((s) => s.type === "les_forsta");
+        if (!lesSlot) break;
+        const idx = SIZE_ORDER.indexOf(lesSlot.imageSize || "medium");
+        if (idx > 0) {
+          lesSlot.imageSize = SIZE_ORDER[idx - 1];
+          renderSheetBodyOnly();
+        } else {
+          break;
+        }
+      } else {
+        break;
+      }
+    }
+
+    // 2. Hvis siden fortsatt er full (f.eks. fordi antall øveord/ordkjeder ble økt til 10), skaler ned stegvis
+    let guard = 0;
+    while (isPage1Overflowing() && guard < 20) {
+      guard++;
+      let reduced = false;
+
+      // Finn den oppgaven som har størst skrift akkurat nå og senk den ett steg
+      let maxIdx = 0;
+      let targetSlot = null;
+      currentTest.slots.forEach((slot) => {
+        const idx = SIZE_ORDER.indexOf(slot.fontSize || "medium");
+        if (idx > maxIdx) {
+          maxIdx = idx;
+          targetSlot = slot;
+        }
+      });
+
+      if (targetSlot && maxIdx > 0) {
+        targetSlot.fontSize = SIZE_ORDER[maxIdx - 1];
+        reduced = true;
+      } else {
+        // Hvis alle oppgaver allerede er "Liten", senk bildestørrelsen i Les og forstå
+        const lesSlot = currentTest.slots.find((s) => s.type === "les_forsta");
+        const imgIdx = lesSlot ? SIZE_ORDER.indexOf(lesSlot.imageSize || "medium") : 0;
+        if (lesSlot && imgIdx > 0) {
+          lesSlot.imageSize = SIZE_ORDER[imgIdx - 1];
+          reduced = true;
+        }
+      }
+
+      if (!reduced) break;
+      renderSheetBodyOnly();
+    }
+
+    updateAllowedToolbarOptions();
+  }
+
+function updateAllowedToolbarOptions() {
+    const sidebar = document.querySelector(".sidebar");
+    if (!sidebar) return;
+
+    // Test hvert størrelsesvalg per oppgave på Side 1 og grå ut de som sprenger A4-siden
+    sidebar.querySelectorAll("[data-tb-slot-size]").forEach((sel) => {
+      const slotIdx = Number(sel.dataset.tbSlotSize);
+      const slot = currentTest.slots[slotIdx];
+      if (!slot) return;
+      const originalSize = slot.fontSize || "medium";
+      sel.value = originalSize;
+
+      Array.from(sel.options).forEach((opt) => {
+        if (opt.value === originalSize) {
+          opt.disabled = false;
+          return;
+        }
+        slot.fontSize = opt.value;
+        renderSheetBodyOnly();
+        opt.disabled = isPage1Overflowing();
+      });
+
+      slot.fontSize = originalSize;
+    });
+
+    // Test bildestørrelse for Les og forstå
+    const imgSizeEl = sidebar.querySelector("[data-tb-les-img-size]");
+    const lesSlot = currentTest.slots.find((s) => s.type === "les_forsta");
+    if (imgSizeEl && lesSlot) {
+      const originalImgSize = lesSlot.imageSize || "medium";
+      imgSizeEl.value = originalImgSize;
+
+      Array.from(imgSizeEl.options).forEach((opt) => {
+        if (opt.value === originalImgSize) {
+          opt.disabled = false;
+          return;
+        }
+        lesSlot.imageSize = opt.value;
+        renderSheetBodyOnly();
+        opt.disabled = isPage1Overflowing();
+      });
+
+      lesSlot.imageSize = originalImgSize;
+    }
+
+    renderSheetBodyOnly();
+  }
+
+function renderTopToolbar() {
+    if (!topToolbar) return;
+
+    const colorSelectHTML = `
+      <label class="toolbar-field">Farge:
+        <select id="tb-theme-color">
+          <option value="mono" ${!currentTest.themeColor || currentTest.themeColor === "mono" ? "selected" : ""}>Svart / Hvit</option>
+          <option value="blue" ${currentTest.themeColor === "blue" ? "selected" : ""}>Blå</option>
+          <option value="green" ${currentTest.themeColor === "green" ? "selected" : ""}>Grønn</option>
+          <option value="orange" ${currentTest.themeColor === "orange" ? "selected" : ""}>Oransje</option>
+          <option value="red" ${currentTest.themeColor === "red" ? "selected" : ""}>Rød</option>
+          <option value="purple" ${currentTest.themeColor === "purple" ? "selected" : ""}>Lilla</option>
+        </select>
+      </label>
+    `;
+
+    const borderSelectHTML = `
+      <label class="toolbar-field">Ramme:
+        <select id="tb-page-border">
+          <option value="none" ${!currentTest.pageBorder || currentTest.pageBorder === "none" ? "selected" : ""}>Ingen</option>
+          <option value="simple" ${currentTest.pageBorder === "simple" ? "selected" : ""}>Enkel linje</option>
+          <option value="double" ${currentTest.pageBorder === "double" ? "selected" : ""}>Dobbel linje</option>
+          <option value="dashed" ${currentTest.pageBorder === "dashed" ? "selected" : ""}>Stiplet</option>
+          <option value="rounded" ${currentTest.pageBorder === "rounded" ? "selected" : ""}>Avrundet</option>
+        </select>
+      </label>
+    `;
+
+    const footerSelectHTML = `
+      <label class="toolbar-field">Bunntekst:
+        <select id="tb-footer-style">
+          <option value="standard" ${!currentTest.footerStyle || currentTest.footerStyle === "standard" ? "selected" : ""}>Standard (Sett:)</option>
+          <option value="self_eval" ${currentTest.footerStyle === "self_eval" ? "selected" : ""}>Egenvurdering (Smilefjes)</option>
+          <option value="star" ${currentTest.footerStyle === "star" ? "selected" : ""}>Stjerne til fargelegging</option>
+          <option value="sticker" ${currentTest.footerStyle === "sticker" ? "selected" : ""}>Klistremerke / Stempel</option>
+          <option value="none" ${currentTest.footerStyle === "none" ? "selected" : ""}>Ingen (tom)</option>
+        </select>
+      </label>
+    `;
+
+    const answerBtnHTML = `
+      <button type="button" id="btn-toggle-answers" class="btn btn-secondary ${showAnswers ? "active" : ""}">
+        ${showAnswers ? "👁️ Skjul fasit" : "👁️ Vis fasit"}
+      </button>
+    `;
+
+    if (activePage === 2 && currentTest.showPage2) {
+      topToolbar.innerHTML = `
+        <div class="toolbar-group">
+          <span class="toolbar-badge math-badge">Side 2: Matematikk</span>
+          <label class="toolbar-field">Skrift:
+            <select id="tb-math-font">${renderFontOptions(currentTest.mathFont || "trykkskrift")}</select>
+          </label>
+          ${colorSelectHTML}
+          ${borderSelectHTML}
+          ${footerSelectHTML}
+          ${answerBtnHTML}
+        </div>
+      `;
+
+      document.getElementById("tb-math-font").addEventListener("change", (e) => {
+        currentTest.mathFont = e.target.value;
+        renderSheet();
+      });
+    } else {
+      activePage = 1;
+      topToolbar.innerHTML = `
+        <div class="toolbar-group">
+          <span class="toolbar-badge">Side 1: Norsk</span>
+          <label class="toolbar-field">Skrift:
+            <select id="tb-norsk-font">${renderFontOptions(currentTest.font || "trykkskrift")}</select>
+          </label>
+          ${colorSelectHTML}
+          ${borderSelectHTML}
+          ${footerSelectHTML}
+          ${answerBtnHTML}
+        </div>
+      `;
+
+      document.getElementById("tb-norsk-font").addEventListener("change", (e) => {
+        currentTest.font = e.target.value;
+        renderSheet();
+      });
+    }
+
+    document.getElementById("tb-theme-color").addEventListener("change", (e) => {
+      currentTest.themeColor = e.target.value;
+      renderSheet();
+    });
+
+    document.getElementById("tb-page-border").addEventListener("change", (e) => {
+      currentTest.pageBorder = e.target.value;
+      renderSheet();
+    });
+
+    document.getElementById("tb-footer-style").addEventListener("change", (e) => {
+      currentTest.footerStyle = e.target.value;
+      renderSheet();
+    });
+
+    document.getElementById("btn-toggle-answers").addEventListener("click", () => {
+      showAnswers = !showAnswers;
+      renderTopToolbar();
+      renderSheet();
+    });
+  }
+
+function renderWelcomeScreen() {
+    if (topToolbar) topToolbar.innerHTML = "";
+    sheetContainer.innerHTML = `
+      <div class="welcome-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:78vh; width:100%; text-align:center; color:#475569; padding:32px;">
+        <img src="bilder/startside.png" alt="Ukesluttprøver" style="max-width:340px; width:100%; height:auto; margin-bottom:20px; border-radius:12px;" />
+        <h2 style="margin:0 0 8px 0; font-size:1.35rem; color:#1e293b;">Velkommen til ukesluttprøver</h2>
+        <p style="margin:0; font-size:0.95rem; max-width:380px;">Velg en prøve fra databasen i menyen til venstre, eller klikk på <strong>«Ny prøve»</strong> for å komme i gang.</p>
+      </div>
+    `;
+  }
+
+// --- TEGN HELE ARKET OG KOBLE REDIGERING TIL STATE ---
+function renderSheetBodyOnly() {
+    const slotsHTML = currentTest.slots.map((slot, idx) => renderSlotHTML(slot, idx)).join("");
+    const themeClass = `theme-${currentTest.themeColor || "mono"}`;
+    const borderClass = `border-${currentTest.pageBorder || "none"}`;
+    const page1Classes = `a4-page fit-one-page ${themeClass} ${borderClass} font-${currentTest.font || "trykkskrift"} size-${currentTest.fontSize || "medium"}`;
+    const page2Classes = `a4-page ${themeClass} ${borderClass} font-${currentTest.mathFont || currentTest.font || "trykkskrift"} size-${currentTest.mathFontSize || currentTest.fontSize || "medium"}`;
+
+    let html = `
+      <div class="${page1Classes}" data-page="1">
+        <div class="page1-inner">
+          <div class="sheet-header">
+            <div class="sheet-title-block">
+              <span class="sheet-main-title" contenteditable="true">Ukeslutt</span>
+              <span class="sheet-week-pill">Uke <span contenteditable="true">${currentTest.uke}</span></span>
+            </div>
+            <div class="header-field">
+              <span>Navn:</span>
+              <span class="line-fill" contenteditable="true"></span>
+            </div>
+          </div>
+          <div class="slots-container">
+            ${slotsHTML}
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (currentTest.showPage2) {
+      html += `
+        <div class="${page2Classes}" data-page="2">
+          <div class="math-slots-container">${renderMathContent()}</div>
+          ${renderFooterHTML(currentTest.footerStyle)}
+        </div>
+      `;
+    }
+
+    sheetContainer.innerHTML = html;
+    adjustTaskSpacing();
+  }
+
+function adjustTaskSpacing() {
+    const MIN_GAP = 16;
+    const MAX_GAP = 105; // Maks avstand mellom oppgavene når arket har god plass
+
+    // Side 1: Norsk
+    const page1 = sheetContainer.querySelector('.a4-page[data-page="1"]');
+    const slotsContainer = page1?.querySelector(".slots-container");
+    if (page1 && slotsContainer) {
+      slotsContainer.style.gap = `${MIN_GAP}px`;
+      const visibleCount = slotsContainer.children.length;
+      if (visibleCount > 1) {
+        const gapsCount = visibleCount - 1;
+        const p1Style = window.getComputedStyle(page1);
+        const header = page1.querySelector(".sheet-header");
+        const headerH = header ? header.offsetHeight + parseFloat(window.getComputedStyle(header).marginBottom) : 0;
+        const available = page1.clientHeight - parseFloat(p1Style.paddingTop) - parseFloat(p1Style.paddingBottom) - headerH;
+        const tasksH = Array.from(slotsContainer.children).reduce((sum, el) => sum + el.offsetHeight, 0) + MIN_GAP * gapsCount;
+        const extraSpace = available - tasksH;
+        if (extraSpace > 0) {
+          const dynamicGap = Math.min(MAX_GAP, MIN_GAP + (extraSpace * 0.72) / gapsCount);
+          slotsContainer.style.gap = `${Math.round(dynamicGap)}px`;
+        }
+      }
+    }
+
+    // Side 2: Matematikk
+    const page2 = sheetContainer.querySelector('.a4-page[data-page="2"]');
+    const mathContainer = page2?.querySelector(".math-slots-container");
+    if (page2 && mathContainer) {
+      mathContainer.style.gap = `${MIN_GAP}px`;
+      const visibleMath = mathContainer.children.length;
+      if (visibleMath > 1) {
+        const gapsCount = visibleMath - 1;
+        const p2Style = window.getComputedStyle(page2);
+        const footer = page2.querySelector(".sheet-footer");
+        const footerH = footer ? footer.offsetHeight : 0;
+        const available = page2.clientHeight - parseFloat(p2Style.paddingTop) - parseFloat(p2Style.paddingBottom) - footerH;
+        const contentH = Array.from(mathContainer.children).reduce((sum, el) => sum + el.offsetHeight, 0) + MIN_GAP * gapsCount;
+        const extraSpace = available - contentH;
+        if (extraSpace > 0) {
+          const dynamicGap = Math.min(MAX_GAP, MIN_GAP + (extraSpace * 0.72) / gapsCount);
+          mathContainer.style.gap = `${Math.round(dynamicGap)}px`;
+        }
+      }
+    }
+  }
+
+function renderFooterHTML(footerStyle = "standard") {
+  const style = footerStyle || "standard";
+  if (style === "none") return "";
+
+  let widgetHTML = "";
+
+  if (style === "self_eval") {
+    widgetHTML = `
+      <div class="footer-widget">
+        <span class="footer-widget-label" contenteditable="true">Hvordan gikk det?</span>
+        <div class="footer-faces" title="Fargelegg eller sett ring rundt">
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="11.5" cy="12.5" r="1.3" fill="#000"/><circle cx="20.5" cy="12.5" r="1.3" fill="#000"/><path d="M10.5 19.5 Q16 24.5 21.5 19.5" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="11.5" cy="12.5" r="1.3" fill="#000"/><circle cx="20.5" cy="12.5" r="1.3" fill="#000"/><line x1="11" y1="20.5" x2="21" y2="20.5" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="13"/><circle cx="11.5" cy="12.5" r="1.3" fill="#000"/><circle cx="20.5" cy="12.5" r="1.3" fill="#000"/><path d="M10.5 22 Q16 17.5 21.5 22" stroke-linecap="round"/></svg>
+        </div>
+      </div>
+    `;
+  } else if (style === "star") {
+    widgetHTML = `
+      <div class="footer-star-box">
+        <svg viewBox="0 0 36 36"><polygon points="18,3 22.6,12.4 33,13.9 25.5,21.2 27.3,31.5 18,26.6 8.7,31.5 10.5,21.2 3,13.9 13.4,12.4" stroke-linejoin="round"/></svg>
+        <span class="footer-widget-label" contenteditable="true">Godt jobbet! Fargelegg stjernen.</span>
+      </div>
+    `;
+  } else if (style === "sticker") {
+    widgetHTML = `
+      <div class="footer-sticker-box" contenteditable="true">Klistremerke / Stempel</div>
+    `;
+  }
+
+  return `
+    <div class="sheet-footer">
+      <div class="sett-line">Sett: ________________________</div>
+      ${widgetHTML}
+    </div>
+  `;
+}
+
+  function renderSheet(preferredTarget = null) {
+    renderSheetBodyOnly();
+    enforcePage1Fit(preferredTarget);
+    adjustTaskSpacing();
+
+    // Klikk på Side 1 eller Side 2 bytter aktiv topp-meny og venstremeny automatisk
+    sheetContainer.querySelectorAll(".a4-page").forEach((pageEl) => {
+      pageEl.addEventListener("click", () => {
+        const clickedPage = Number(pageEl.dataset.page);
+        if (clickedPage && clickedPage !== activePage) {
+          activePage = clickedPage;
+          renderTopToolbar();
+          updateAllowedToolbarOptions();
+          syncAccordionToPage(activePage);
+        }
+      });
+    });
+
+    // Klikk på figur/bilde i Les og forstå -> åpne modal
+    document.querySelectorAll(".les-visual-trigger").forEach((el) => {
+      el.addEventListener("click", () => {
+        openSvgModal(Number(el.dataset.slot), Number(el.dataset.card));
+      });
+    });
+
+// Lagre direkte tekstredigering tilbake til currentTest (slik at databasen husker endringene!)
+    sheetContainer.querySelectorAll("[data-bind]").forEach((el) => {
+      if (el.dataset.bind === "ordkjede-rute") return; // Håndteres egen under
+
+      el.addEventListener("blur", () => {
+        const bind = el.dataset.bind;
+        const slot = currentTest.slots[Number(el.dataset.slot)];
+        const itemIdx = Number(el.dataset.item);
+
+        if (bind === "ordkjede") slot.items[itemIdx] = el.textContent.trim();
+        if (bind === "les-tekst") {
+          slot.items[itemIdx].tekst = el.innerHTML;
+          renderSheet(); // Kontroller at utvidet tekst fortsatt får plass på 1 side
+        }
+        if (bind === "cloze-raw") {
+          slot.rawText = el.textContent.trim();
+          renderSheet(); // Oppdater luker og ordbank umiddelbart
+        }
+        if (bind === "les-los-passage") {
+          slot.passage = el.textContent.trim();
+          renderSheet();
+        }
+        if (bind === "les-los-q") slot.questions[itemIdx] = el.textContent.replace(/^\d+\.\s*/, "").trim();
+        if (bind === "vocab-word") slot.items[itemIdx].ord = el.textContent.trim();
+        if (bind === "vocab-alt") slot.items[itemIdx].alternativer[Number(el.dataset.alt)] = el.textContent.trim();
+      });
+    });
+
+    // Smart redigering for Ordkjeder - ruter (viser mellomrom ved klikk, slår sammen og oppdaterer ruter ved blur)
+    sheetContainer.querySelectorAll('[data-bind="ordkjede-rute"]').forEach((el) => {
+      el.addEventListener("focus", () => {
+        el.textContent = el.dataset.spaced || el.textContent;
+      });
+      el.addEventListener("blur", () => {
+        const slot = currentTest.slots[Number(el.dataset.slot)];
+        const itemIdx = Number(el.dataset.item);
+        const words = el.textContent.trim().split(/\s+/).filter(Boolean);
+        if (words.length >= 3 && words.length <= 5) {
+          slot.items[itemIdx] = words;
+        }
+        renderSheet();
+      });
+    });
+  }
+
+
+// Hjelpefunksjon: merk all tekst i et felt automatisk ved klikk/fokus
+  function selectAllElementText(el) {
+    requestAnimationFrame(() => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+  }
+
+  // Merk hele tallet/innholdet ved ett klikk i tallruter og oppstilt regning
+  sheetContainer.addEventListener("focusin", (e) => {
+    const vEdit = e.target.closest(".v-num-edit");
+    if (vEdit) {
+      vEdit.textContent = vEdit.textContent.replace(/\D/g, "");
+      selectAllElementText(vEdit);
+      return;
+    }
+
+    const numCell = e.target.closest(".seq-cell, .neighbor-box, .blank-box");
+    if (numCell) {
+      selectAllElementText(numCell);
+    }
+  });
+
+  // Tastaturkontroll: kun tall i tallruter/oppstilt, og Enter lagrer/går videre
+  sheetContainer.addEventListener("keydown", (e) => {
+    const vEdit = e.target.closest(".v-num-edit");
+    const seqCell = e.target.closest(".seq-cell");
+    const targetCell = vEdit || seqCell;
+    if (!targetCell) return;
+
+    if (e.key === "Enter") {
+      e.preventDefault();
+      targetCell.blur();
+      return;
+    }
+
+    const allowedKeys = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Home", "End"];
+    if (allowedKeys.includes(e.key) || e.ctrlKey || e.metaKey) return;
+
+    if (!/^\d$/.test(e.key)) {
+      e.preventDefault();
+    }
+  });
+
+// Lagre manuelle redigeringer på arket tilbake i datamodellen
+  sheetContainer.addEventListener("focusout", (e) => {
+    const el = e.target.closest('[contenteditable="true"]');
+    if (!el) return;
+
+    // 1. Tallrekker: beregn hele rekken ut fra de rutene som faktisk har synlige tall på arket
+    const seqRow = el.closest(".number-sequence");
+    if (seqRow) {
+      const section = seqRow.closest(".sheet-section");
+      const mathContainer = section?.closest(".math-slots-container");
+      if (mathContainer) {
+        const visibleMathSlots = currentTest.mathSlots.filter((s) => s && s.type !== "none");
+        const slotIdx = Array.from(mathContainer.children).indexOf(section);
+        const slot = visibleMathSlots[slotIdx];
+        const rowIdx = Array.from(section.querySelectorAll(".number-sequence")).indexOf(seqRow);
+
+        if (slot && slot.items[rowIdx]) {
+          const seq = slot.items[rowIdx];
+          const defaultGiven = seq.length >= 7 ? [0, 2, 5] : [0, 2];
+          if (!slot.givenMap) slot.givenMap = {};
+
+          // Les av hvilke ruter som faktisk har synlige tall på arket akkurat nå (når fasit ikke vises)
+          const cells = Array.from(seqRow.children);
+          const visibleIndices = [];
+          cells.forEach((c, idx) => {
+            if (!c.classList.contains("answer-filled") && c.textContent.trim() !== "") {
+              const val = Number(c.textContent.trim());
+              if (!Number.isNaN(val)) {
+                seq[idx] = val;
+                visibleIndices.push(idx);
+              }
+            }
+          });
+
+          // Lagre nøyaktig de rutene som nå har tall på arket
+          slot.givenMap[rowIdx] = visibleIndices.length > 0 ? visibleIndices : defaultGiven;
+
+          // Beregn nytt steg hvis minst 2 ruter har tall
+          if (visibleIndices.length >= 2) {
+            const i1 = visibleIndices[0];
+            const i2 = visibleIndices[1];
+            const diff = (seq[i2] - seq[i1]) / (i2 - i1);
+            if (Number.isInteger(diff) && diff !== 0) {
+              slot.items[rowIdx] = seq.map((_, i) => seq[i1] + diff * (i - i1));
+            }
+          }
+        }
+      }
+      return;
+    }
+
+    // 2. Oppstilt addisjon/subtraksjon: lagre kun gyldige tall og gjenoppbygg sifferkolonner
+    const vEdit = el.closest(".v-num-edit");
+    if (vEdit) {
+      const problemEl = vEdit.closest(".vertical-problem");
+      const section = problemEl?.closest(".sheet-section");
+      const mathContainer = section?.closest(".math-slots-container");
+      if (mathContainer) {
+        const visibleMathSlots = currentTest.mathSlots.filter((s) => s && s.type !== "none");
+        const slotIdx = Array.from(mathContainer.children).indexOf(section);
+        const slot = visibleMathSlots[slotIdx];
+        const probIdx = Array.from(section.querySelectorAll(".vertical-problem")).indexOf(problemEl);
+        const part = vEdit.dataset.vpart; // "a" eller "b"
+        const digitsOnly = vEdit.textContent.replace(/\D/g, "").slice(0, 3);
+
+        if (slot && slot.items[probIdx] && (part === "a" || part === "b")) {
+          if (digitsOnly !== "") {
+            slot.items[probIdx][part] = Number(digitsOnly);
+          }
+          renderSheet();
+        }
+      }
+    }
+  });
+
+function renderAll() {
+    renderSidebarSlots();
+    renderMathSidebarSlots();
+    renderTopToolbar();
+    renderSheet();
+  }
+
+  // Oppdater topp-meny og venstremeny automatisk når brukeren scroller mellom Side 1 og Side 2
+  const scrollArea = document.querySelector(".sheet-scroll-area");
+  if (scrollArea) {
+    scrollArea.addEventListener("scroll", () => {
+      if (!currentTest.showPage2) return;
+      const page2El = sheetContainer.querySelector('[data-page="2"]');
+      if (!page2El) return;
+
+      const scrollRect = scrollArea.getBoundingClientRect();
+      const page2Rect = page2El.getBoundingClientRect();
+      const visiblePage = page2Rect.top < scrollRect.top + scrollRect.height * 0.45 ? 2 : 1;
+
+      if (visiblePage !== activePage) {
+        activePage = visiblePage;
+        renderTopToolbar();
+        updateAllowedToolbarOptions();
+        syncAccordionToPage(activePage);
+      }
+    });
+  }
+
+// --- KNAPPER FOR DATABASE, UKE OG UTSKRIFT ---
+  dbSelect.addEventListener("change", (e) => loadTestFromDropdown(e.target.value));
+
+const newTestModal = document.getElementById("new-test-modal");
+  const newWeekInput = document.getElementById("new-week-input");
+  const newTitleInput = document.getElementById("new-title-input");
+  const confirmNewTestBtn = document.getElementById("btn-confirm-new-test");
+
+  const validateNewTestForm = () => {
+    const hasWeek = newWeekInput.value.trim().length > 0;
+    const hasTitle = newTitleInput.value.trim().length > 0;
+    const isValid = hasWeek && hasTitle;
+
+    if (confirmNewTestBtn) {
+      confirmNewTestBtn.disabled = !isValid;
+      confirmNewTestBtn.style.opacity = isValid ? "1" : "0.5";
+      confirmNewTestBtn.style.cursor = isValid ? "pointer" : "not-allowed";
+    }
+    return isValid;
+  };
+
+  newWeekInput?.addEventListener("input", () => {
+    newWeekInput.style.borderColor = "#cbd5e1";
+    validateNewTestForm();
+  });
+
+  newTitleInput?.addEventListener("input", () => {
+    newTitleInput.style.borderColor = "#cbd5e1";
+    validateNewTestForm();
+  });
+
+  const openNewTestModal = () => {
+    // Tøm uke og tittel slik at brukeren må fylle dem inn aktivt
+    newWeekInput.value = "";
+    newTitleInput.value = "";
+    newWeekInput.style.borderColor = "#cbd5e1";
+    newTitleInput.style.borderColor = "#cbd5e1";
+
+    const norskFallback = [
+      { value: "none", label: "🚫 Ingen oppgave (Skjul)" },
+      { value: "oveord", label: "Øveord (4–10 ruter)" },
+      { value: "ordkjeder", label: "Ordkjeder (4–10 ordkjeder)" },
+      { value: "les_forsta", label: "Les og forstå (3 bilder/figurer)" },
+      { value: "skriv_setninger", label: "Skriv setninger" },
+      { value: "rimord", label: "Rimord" },
+      { value: "alfabetisk", label: "Alfabetisk rekkefølge" },
+      { value: "diktat", label: "Diktat / Lytteoppgave" }
+    ];
+
+    const mathFallback = [
+      { value: "none", label: "🚫 Ingen oppgave (Skjul)" },
+      { value: "place_value", label: "Plassverdi (tiere og enere)" },
+      { value: "horizontal_add", label: "Addisjon (vannrett)" },
+      { value: "horizontal_sub", label: "Subtraksjon (vannrett)" },
+      { value: "vertical_add", label: "Oppstilt addisjon" },
+      { value: "vertical_sub", label: "Oppstilt subtraksjon" },
+      { value: "neighbors", label: "Nabotall" },
+      { value: "sequences", label: "Tallrekker" },
+      { value: "number_words", label: "Tallord til tall" },
+      { value: "even_odd", label: "Partall og oddetall" }
+    ];
+
+    const buildOptionsHTML = (srcId, listVar, fallback) => {
+      const srcEl = document.getElementById(srcId);
+      if (srcEl && srcEl.options.length > 0) return srcEl.innerHTML;
+      if (Array.isArray(listVar) && listVar.length > 0) {
+        return listVar
+          .map((item) => `<option value="${item.value || item.type || item.id}">${item.label || item.name || item.title}</option>`)
+          .join("");
+      }
+      return fallback.map((o) => `<option value="${o.value}">${o.label}</option>`).join("");
+    };
+
+    const norskHTML = buildOptionsHTML(
+      "slot-type-0",
+      typeof SLOT_TYPES !== "undefined" ? SLOT_TYPES : typeof TASK_TYPES !== "undefined" ? TASK_TYPES : null,
+      norskFallback
+    );
+    const mathHTML = buildOptionsHTML(
+      "math-slot-type-0",
+      typeof MATH_SLOT_TYPES !== "undefined" ? MATH_SLOT_TYPES : typeof MATH_TYPES !== "undefined" ? MATH_TYPES : null,
+      mathFallback
+    );
+
+    // Sett alle oppgaver til "none" (0 valgte oppgaver som utgangspunkt)
+    [0, 1, 2].forEach((i) => {
+      const nEl = document.getElementById(`new-norsk-${i}`);
+      const mEl = document.getElementById(`new-math-${i}`);
+      nEl.innerHTML = norskHTML;
+      mEl.innerHTML = mathHTML;
+      nEl.value = "none";
+      mEl.value = "none";
+    });
+
+    validateNewTestForm();
+    newTestModal.classList.remove("hidden");
+    newWeekInput.focus();
+  };
+
+  const closeNewTestModal = () => newTestModal.classList.add("hidden");
+
+  document.getElementById("btn-new-blank").addEventListener("click", openNewTestModal);
+  document.getElementById("btn-close-new-modal")?.addEventListener("click", closeNewTestModal);
+  document.getElementById("btn-cancel-new-modal")?.addEventListener("click", closeNewTestModal);
+  newTestModal?.addEventListener("click", (e) => {
+    if (e.target === newTestModal) closeNewTestModal();
+  });
+
+confirmNewTestBtn?.addEventListener("click", () => {
+    const uke = newWeekInput.value.trim();
+    const tittel = newTitleInput.value.trim();
+
+    if (!uke || !tittel) {
+      if (!uke) newWeekInput.style.borderColor = "#dc2626";
+      if (!tittel) newTitleInput.style.borderColor = "#dc2626";
+      (!uke ? newWeekInput : newTitleInput).focus();
+      return;
+    }
+
+    const norskTypes = [0, 1, 2].map((i) => document.getElementById(`new-norsk-${i}`).value || "none");
+    const mathTypes = [0, 1, 2].map((i) => document.getElementById(`new-math-${i}`).value || "none");
+
+    const hasMathTasks = mathTypes.some((t) => t && t !== "none");
+    const newId = "test_" + Date.now();
+
+    currentTest = {
+      id: newId,
+      isCustomSaved: true,
+      grade: String(gradeSelect.value || currentTest.grade || "2"),
+      uke,
+      tittel,
+      slots: norskTypes.map((type) => createDefaultSlotData(type)),
+      showPage2: hasMathTasks,
+      mathSlots: mathTypes.map((type) => createDefaultMathSlotData(type)),
+      font: currentTest.font || "trykkskrift",
+      fontSize: currentTest.fontSize || "medium",
+      mathFont: currentTest.mathFont || "trykkskrift",
+      mathFontSize: currentTest.mathFontSize || "medium"
+    };
+
+    // Lagre den nye prøven automatisk i databasen
+    const saved = getSavedTests();
+    saved.unshift(deepClone(currentTest));
+    saveTestsToStorage(saved);
+    populateDatabaseDropdown();
+   if (dbSelect) dbSelect.value = `saved:${newId}`;
+
+    weekInput.value = uke;
+    titleInput.value = tittel;
+    togglePage2.checked = hasMathTasks;
+    if (!hasMathTasks && typeof activePage !== "undefined" && activePage === 2) {
+      activePage = 1;
+    }
+
+    closeNewTestModal();
+    syncInputsFromState();
+    renderAll();
+
+    alert(`Prøven «${tittel}» er opprettet og lagret i databasen.\n\nHusk å klikke på «💾 Lagre» dersom du gjør endringer i prøven etterpå!`);
+  });
+
+const saveModal = document.getElementById("save-modal");
+  const openSaveModal = () => {
+    weekInput.value = currentTest.uke || "38";
+    titleInput.value = currentTest.tittel || `Uke ${weekInput.value}`;
+    saveModal.classList.remove("hidden");
+    titleInput.focus();
+    titleInput.select();
+  };
+  const closeSaveModal = () => saveModal.classList.add("hidden");
+
+  document.getElementById("btn-open-save-modal")?.addEventListener("click", openSaveModal);
+  document.getElementById("btn-close-save-modal")?.addEventListener("click", closeSaveModal);
+  document.getElementById("btn-cancel-save-modal")?.addEventListener("click", closeSaveModal);
+  saveModal?.addEventListener("click", (e) => {
+    if (e.target === saveModal) closeSaveModal();
+  });
+
+  document.getElementById("btn-save-db").addEventListener("click", () => {
+    const saved = getSavedTests();
+    const prevTitle = (currentTest.tittel || "").trim();
+    const tittel = titleInput.value.trim() || `Prøve uke ${weekInput.value}`;
+    currentTest.tittel = tittel;
+    currentTest.uke = weekInput.value;
+    currentTest.grade = String(gradeSelect.value || currentTest.grade || "2");
+    delete currentTest.isFolderTest;
+
+    const isSameSavedEntry =
+      currentTest.isCustomSaved &&
+      currentTest.id &&
+      prevTitle.toLowerCase() === tittel.toLowerCase();
+
+    if (isSameSavedEntry) {
+      const idx = saved.findIndex((t) => t.id === currentTest.id);
+      if (idx !== -1) {
+        saved[idx] = deepClone(currentTest);
+      } else {
+        saved.unshift(deepClone(currentTest));
+      }
+    } else {
+      currentTest.id = "test_" + Date.now();
+      currentTest.isCustomSaved = true;
+      saved.unshift(deepClone(currentTest));
+    }
+
+    saveTestsToStorage(saved);
+    populateDatabaseDropdown();
+    closeSaveModal();
+    renderSheet();
+    alert(`Lagret «${tittel}» i databasen!`);
+  });
+
+document.getElementById("btn-export-js")?.addEventListener("click", () => {
+    const grade = String(gradeSelect.value || currentTest.grade || "2");
+    const uke = (weekInput.value || "50").toString().trim();
+    const tittel = titleInput.value.trim() || `Uke ${uke}`;
+    // Uke 30–52 regnes som Høst ("H"), uke 1–29 som Vår ("V")
+    const semester = Number(uke) >= 30 ? "H" : "V";
+
+    const exportObj = deepClone(currentTest);
+    delete exportObj.isCustomSaved;
+    delete exportObj.isFolderTest;
+    exportObj.id = `${grade}${semester}_uke_${uke}`;
+    exportObj.grade = grade;
+    exportObj.semester = semester;
+    exportObj.uke = uke;
+    exportObj.tittel = tittel;
+
+    const jsContent =
+      `// Prøve for ${grade}. trinn (${semester === "H" ? "Høst" : "Vår"}) – Uke ${uke}\n` +
+      `// Lagres i: test/${grade}${semester}/${grade}_uke_${uke}.js\n` +
+      "window.TEST_DATABASE = window.TEST_DATABASE || [];\n" +
+      "window.TEST_DATABASE.push(" +
+      JSON.stringify(exportObj, null, 2) +
+      ");\n";
+
+    const blob = new Blob([jsContent], { type: "application/javascript;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${grade}_uke_${uke}.js`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  btnDeleteDb.addEventListener("click", () => {
+    if (!currentTest.isCustomSaved || !currentTest.id) return;
+    if (!confirm(`Vil du slette «${currentTest.tittel}» fra databasen?`)) return;
+
+    const remaining = getSavedTests().filter((t) => t.id !== currentTest.id);
+    saveTestsToStorage(remaining);
+    populateDatabaseDropdown();
+    loadTestFromDropdown(dbSelect.options[0].value);
+  });
+
+  weekInput.addEventListener("input", (e) => {
+    currentTest.uke = e.target.value;
+    renderSheet();
+  });
+
+  titleInput.addEventListener("input", (e) => {
+    currentTest.tittel = e.target.value;
+  });
+
+  togglePage2.addEventListener("change", (e) => {
+    currentTest.showPage2 = e.target.checked;
+    if (!currentTest.showPage2 && activePage === 2) activePage = 1;
+    renderTopToolbar();
+    renderSheet();
+  });
+
+
+
+  document.getElementById("btn-new-math").addEventListener("click", () => {
+    generateMathData();
+    renderSheet();
+  });
+
+  document.getElementById("btn-print").addEventListener("click", () => window.print());
+
+  // --- TREKKSPILL-MENY (ACCORDION) ---
+  document.querySelectorAll(".accordion-header").forEach((header) => {
+    header.addEventListener("click", () => {
+      const clickedItem = header.parentElement;
+      const accId = clickedItem.dataset.accordion;
+      const isAlreadyOpen = !clickedItem.classList.contains("collapsed");
+
+      document.querySelectorAll(".accordion-item").forEach((item) => {
+        item.classList.add("collapsed");
+        item.querySelector(".accordion-icon").textContent = "▶";
+      });
+
+      if (!isAlreadyOpen) {
+        clickedItem.classList.remove("collapsed");
+        clickedItem.querySelector(".accordion-icon").textContent = "▼";
+      }
+
+      if (accId === "2") {
+        activePage = 1;
+        renderTopToolbar();
+        updateAllowedToolbarOptions();
+        document.querySelector('[data-page="1"]')?.scrollIntoView({ behavior: "smooth" });
+      } else if (accId === "3" && currentTest.showPage2) {
+        activePage = 2;
+        renderTopToolbar();
+        document.querySelector('[data-page="2"]')?.scrollIntoView({ behavior: "smooth" });
+      }
+    });
+  });
+
+// Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve
+  populateDatabaseDropdown();
+  renderWelcomeScreen();
+});
