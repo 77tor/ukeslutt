@@ -262,11 +262,19 @@ function loadTestFromDropdown(val) {
 
 
 
-function generateWordChainsAsArrays(count, wordsPerChain) {
-    const data = getGradeData();
-    return Array.from({ length: count }, () => shuffle(data.ordkjedeOrd).slice(0, wordsPerChain));
-  }
+function generateWordChainsAsArrays(count, wordsPerChain, filterOpts = {}) {
+    const bank = window.ORDKJEDE_BANK;
+    const pool = bank
+      ? bank.hentFiltrerteOrd({
+          liste: filterOpts.wordList || "alleord",
+          lengde: filterOpts.wordLength || "alle",
+          type: filterOpts.wordType || "alle",
+          minAntall: Math.max(wordsPerChain + 2, 8)
+        })
+      : getGradeData().ordkjedeOrd;
 
+    return Array.from({ length: count }, () => shuffle(pool).slice(0, wordsPerChain));
+  }
 
 function prepareVocabItem(rawItem) {
     const item = deepClone(rawItem);
@@ -475,43 +483,53 @@ function prepareVocabItem(rawItem) {
           </div>
         `;
 
-} else if (slot.type === "ordkjeder") {
+} else if (slot.type === "ordkjeder" || slot.type === "ordkjeder_ruter") {
+        const isRuter = slot.type === "ordkjeder_ruter";
         const wCount = slot.wordsPerChain || 3;
+        const curList = slot.wordList || "alleord";
+        const curLen = slot.wordLength || "alle";
+        const curType = slot.wordType || "alle";
+
+        const bank = window.ORDKJEDE_BANK;
+        const listOptions = (bank?.listeValg || [{ value: "alleord", label: "Standard ordliste" }])
+          .map((o) => `<option value="${o.value}" ${o.value === curList ? "selected" : ""}>${o.label}</option>`)
+          .join("");
+        const lenOptions = (bank?.lengdeValg || [{ value: "alle", label: "Alle ordlengder" }])
+          .map((o) => `<option value="${o.value}" ${o.value === curLen ? "selected" : ""}>${o.label}</option>`)
+          .join("");
+        const typeOptions = (bank?.typeValg || [{ value: "alle", label: "Alle ordtyper" }])
+          .map((o) => `<option value="${o.value}" ${o.value === curType ? "selected" : ""}>${o.label}</option>`)
+          .join("");
+
         controlsDiv.innerHTML = `
           <div class="inline-control">
             <label>Antall ordkjeder (2–16):</label>
-            <input type="number" min="2" max="16" value="${slot.count || 4}" data-action="ordkjede-count" data-slot="${idx}" />
+            <input type="number" min="2" max="16" value="${slot.count || (isRuter ? 3 : 4)}" data-action="${isRuter ? "ordkjede-ruter-count" : "ordkjede-count"}" data-slot="${idx}" />
           </div>
           <div class="inline-control">
             <label>Ord per kjede:</label>
-            <select data-action="ordkjede-words" data-slot="${idx}">
+            <select data-action="${isRuter ? "ordkjede-ruter-words" : "ordkjede-words"}" data-slot="${idx}">
               <option value="3" ${wCount === 3 ? "selected" : ""}>3 ord</option>
               <option value="4" ${wCount === 4 ? "selected" : ""}>4 ord</option>
               <option value="5" ${wCount === 5 ? "selected" : ""}>5 ord</option>
             </select>
           </div>
+          <div class="inline-control" style="width:100%;">
+            <label>Ordliste:</label>
+            <select data-action="ordkjede-filter" data-filter-key="wordList" data-slot="${idx}">${listOptions}</select>
+          </div>
+          <div class="inline-control" style="width:100%;">
+            <label>Ordlengde:</label>
+            <select data-action="ordkjede-filter" data-filter-key="wordLength" data-slot="${idx}">${lenOptions}</select>
+          </div>
+          <div class="inline-control" style="width:100%;">
+            <label>Ordtype:</label>
+            <select data-action="ordkjede-filter" data-filter-key="wordType" data-slot="${idx}">${typeOptions}</select>
+          </div>
           ${sizeControls}
-          <button type="button" class="btn btn-secondary" data-action="regen-ordkjeder" data-slot="${idx}">🎲 Nye ordkjeder</button>
+          <button type="button" class="btn btn-secondary" data-action="${isRuter ? "regen-ordkjeder-ruter" : "regen-ordkjeder"}" data-slot="${idx}">🎲 Nye ordkjeder</button>
         `;
 
-      } else if (slot.type === "ordkjeder_ruter") {
-        const wCount = slot.wordsPerChain || 3;
-        controlsDiv.innerHTML = `
-          <div class="inline-control">
-            <label>Antall ordkjeder (2–16):</label>
-            <input type="number" min="2" max="16" value="${slot.count || 3}" data-action="ordkjede-ruter-count" data-slot="${idx}" />
-          </div>
-          <div class="inline-control">
-            <label>Ord per kjede:</label>
-            <select data-action="ordkjede-ruter-words" data-slot="${idx}">
-              <option value="3" ${wCount === 3 ? "selected" : ""}>3 ord</option>
-              <option value="4" ${wCount === 4 ? "selected" : ""}>4 ord</option>
-              <option value="5" ${wCount === 5 ? "selected" : ""}>5 ord</option>
-            </select>
-          </div>
-          ${sizeControls}
-          <button type="button" class="btn btn-secondary" data-action="regen-ordkjeder-ruter" data-slot="${idx}">🎲 Nye ordkjeder</button>
-        `;
       } else if (slot.type === "les_forsta") {
         const lesCount = slot.items?.length === 6 ? 6 : 3;
         const difficulty = slot.difficulty || "medium";
@@ -649,17 +667,18 @@ function prepareVocabItem(rawItem) {
       return;
     }
 
-if (action === "ordkjede-words") {
-      const wordsCount = Number(e.target.value) || 3;
-      slot.wordsPerChain = wordsCount;
-      slot.items = generateWordChainsAsArrays(slot.count, wordsCount);
+    if (action === "ordkjede-filter") {
+      const key = e.target.dataset.filterKey;
+      slot[key] = e.target.value;
+      slot.items = generateWordChainsAsArrays(slot.count, slot.wordsPerChain || 3, slot);
       renderSheet();
       return;
     }
-    if (action === "ordkjede-ruter-words") {
+
+    if (action === "ordkjede-words" || action === "ordkjede-ruter-words") {
       const wordsCount = Number(e.target.value) || 3;
       slot.wordsPerChain = wordsCount;
-      slot.items = generateWordChainsAsArrays(slot.count, wordsCount);
+      slot.items = generateWordChainsAsArrays(slot.count, wordsCount, slot);
       renderSheet();
       return;
     }
@@ -675,16 +694,9 @@ if (action === "ordkjede-words") {
       slot.items = slot.items.slice(0, val);
       renderSidebarSlots();
       renderSheet();
-} else if (action === "ordkjede-count") {
+    } else if (action === "ordkjede-count" || action === "ordkjede-ruter-count") {
       while (slot.items.length < val) {
-        slot.items.push(...generateWordChainsAsArrays(1, slot.wordsPerChain || 3));
-      }
-      slot.items = slot.items.slice(0, val);
-      slot.count = val;
-      renderSheet();
-    } else if (action === "ordkjede-ruter-count") {
-      while (slot.items.length < val) {
-        slot.items.push(...generateWordChainsAsArrays(1, slot.wordsPerChain || 3));
+        slot.items.push(...generateWordChainsAsArrays(1, slot.wordsPerChain || 3, slot));
       }
       slot.items = slot.items.slice(0, val);
       slot.count = val;
@@ -711,17 +723,14 @@ if (action === "ordkjede-words") {
     }
   });
 
-  document.querySelector(".sidebar").addEventListener("click", (e) => {
+document.querySelector(".sidebar").addEventListener("click", (e) => {
     const action = e.target.dataset.action;
     if (!action) return;
     const idx = Number(e.target.dataset.slot);
     const slot = currentTest.slots[idx];
 
-if (action === "regen-ordkjeder") {
-      slot.items = generateWordChainsAsArrays(slot.count, slot.wordsPerChain || 3);
-      renderSheet();
-    } else if (action === "regen-ordkjeder-ruter") {
-      slot.items = generateWordChainsAsArrays(slot.count, slot.wordsPerChain || 3);
+    if (action === "regen-ordkjeder" || action === "regen-ordkjeder-ruter") {
+      slot.items = generateWordChainsAsArrays(slot.count, slot.wordsPerChain || 3, slot);
       renderSheet();
     } else if (action === "open-svg-modal") {
       openSvgModal(idx, 0);
