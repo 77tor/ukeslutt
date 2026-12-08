@@ -120,6 +120,29 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .line-fill { display: inline-block; border-bottom: 2px solid #000; min-width: 230px; height: 1em; }
 .line-fill.short { min-width: 60px; text-align: center; }
 
+.fasit-badge {
+  display: inline-block;
+  color: #b91c1c;
+  background-color: #fee2e2;
+  border: 2.5px solid #b91c1c;
+  border-radius: 6px;
+  padding: 2px 14px;
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+  font-size: 1.5rem;
+  letter-spacing: 0.14em;
+  transform: rotate(-2deg);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.math-fasit-header {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+}
+
+
 .sheet-section { margin-bottom: 16px; }
 .section-title { font-size: 1.85rem; font-weight: bold; margin-bottom: 7px; }
 .sheet-footer { margin-top: auto; padding-top: 12px; font-size: calc(1.2rem * var(--font-scale)); display: flex; align-items: baseline; gap: 8px; }
@@ -139,6 +162,10 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .sheet-section.task-size-medium .oveord-box { min-height: 58px; }
 .sheet-section.task-size-large .oveord-box { min-height: 74px; }
 .sheet-section.task-size-xlarge .oveord-box { min-height: 92px; }
+
+.oveord-box { position: relative; display: flex; align-items: center; justify-content: center; }
+.oveord-box .oveord-num { position: absolute; top: 4px; left: 8px; }
+.oveord-box .oveord-answer { color: #b91c1c; font-weight: 700; min-width: 40px; text-align: center; }
 
 /* Ordkjeder */
 .ordkjeder-grid { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #000; }
@@ -186,7 +213,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 /* 5. SIDE 2: MATEMATIKK */
 .math-grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 30px; font-size: calc(1.2rem * var(--font-scale)); }
 .math-item { padding: 4px 0; display: flex; align-items: center; gap: 6px; }
-.blank-box { display: inline-block; min-width: 55px; height: 1.1em; border-bottom: 2px solid #000; vertical-align: -3px; }
+.blank-box { display: inline-flex; align-items: center; justify-content: center; min-width: 55px; height: 1.1em; border-bottom: 2px solid #000; vertical-align: -3px; }
 
 .vertical-math-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px 16px; margin-top: 12px; }
 .vertical-problem { display: flex; flex-direction: column; align-items: flex-end; font-size: calc(1.25rem * var(--font-scale)); width: 85px; margin: 0 auto; }
@@ -197,33 +224,27 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .vertical-problem .answer-space { height: 32px; width: 100%; border-bottom: 3.5px double #000; margin-top: 4px; }
 .vertical-problem .bottom-row { justify-content: space-between; width: 100%; border-bottom: 1.25px solid #000; padding-bottom: 0; line-height: 1.05; }
 
-
 .number-sequence { display: flex; width: 100%; gap: 10px; margin-bottom: 22px; }
-.number-sequence .seq-cell {
-  flex: 1;
-  min-width: 0;
-  height: 50px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid #000;
-  font-size: 1.8rem !important;
-  font-weight: 700;
-  background-color: #fff;
-  box-sizing: border-box;
-}
-
+.number-sequence .seq-cell { flex: 1; min-width: 0; height: 50px; display: flex; align-items: center; justify-content: center; border: 2px solid #000; font-size: 1.8rem !important; font-weight: 700; background-color: #fff; box-sizing: border-box; }
 .sheet-section.task-size-small .number-sequence .seq-cell { height: 44px; font-size: 1.55rem !important; }
 .sheet-section.task-size-medium .number-sequence .seq-cell { height: 50px; font-size: 1.8rem !important; }
 .sheet-section.task-size-large .number-sequence .seq-cell { height: 56px; font-size: 2.05rem !important; }
 .sheet-section.task-size-xlarge .number-sequence .seq-cell { height: 64px; font-size: 2.3rem !important; }
+.a4-page.font-trykkskrift .number-sequence .seq-cell, .font-trykkskrift .number-sequence .seq-cell { line-height: 1; padding-top: 0.22em; }
 
-/* Sentrer tallene vertikalt når Trykkskrift er valgt */
-.a4-page.font-trykkskrift .number-sequence .seq-cell,
-.font-trykkskrift .number-sequence .seq-cell {
-  line-height: 1;
-  padding-top: 0.22em;
-}
+/* Tallord til tall */
+.number-words-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 24px; }
+.number-words-grid.cols-2 { grid-template-columns: repeat(2, 1fr); gap: 14px 32px; }
+.number-words-grid.cols-1 { grid-template-columns: 1fr; gap: 12px 0; }
+.number-words-grid .math-item { font-size: 1.55rem !important; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; line-height: 1.35; }
+.number-words-grid .word-label { white-space: normal; }
+.sheet-section.task-size-small .number-words-grid .math-item { font-size: 1.4rem !important; }
+.sheet-section.task-size-medium .number-words-grid .math-item { font-size: 1.65rem !important; }
+.sheet-section.task-size-large .number-words-grid .math-item { font-size: 1.9rem !important; }
+.sheet-section.task-size-xlarge .number-words-grid .math-item { font-size: 2.15rem !important; }
+.sheet-section.task-size-xlarge .number-words-grid.cols-3 { grid-template-columns: repeat(2, 1fr); }
+.number-words-grid .blank-box { min-width: 2.2em !important; flex-shrink: 0; }
+.number-words-grid .blank-box.wide-blank { min-width: 3.3em !important; }
 
 /* 6. MODAL & BILDEGALLERI */
 .modal-backdrop { position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.75); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
@@ -273,16 +294,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .neighbor-box:first-child { margin-left: 0; }
 .neighbor-box.given { background-color: #f1f5f9; font-weight: 700; }
 
-/* Grunnstørrelse + skalert størrelse for Tallord til tall */
-.number-words-grid .math-item { font-size: 1.55rem !important; }
 
-/* Større tekst på Tallord til tall (forskyver skalaen så gammel "Ekstra stor" blir ny "Liten") */
-.sheet-section.task-size-small .number-words-grid .math-item { font-size: 1.45rem !important; }
-.sheet-section.task-size-medium .number-words-grid .math-item { font-size: 1.75rem !important; }
-.sheet-section.task-size-large .number-words-grid .math-item { font-size: 2.05rem !important; }
-.sheet-section.task-size-xlarge .number-words-grid .math-item { font-size: 2.35rem !important; }
-.sheet-section.task-size-xlarge .number-words-grid { grid-template-columns: repeat(2, 1fr); }
-.number-words-grid .blank-box { min-width: 2.1em !important; }
 
 /* Les og forstå: 3 bilder per rad med sammenhengende rutenettlinjer (1 eller 2 rader) */
 .les-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 !important; border: 2px solid #000; }
@@ -299,7 +311,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 
 /* Fasit-visning på arket */
 .answer-key-text { color: #b91c1c; font-weight: 700; }
-.blank-box.has-answer { display: inline-flex; align-items: center; justify-content: center; color: #b91c1c; font-weight: 700; min-width: 44px; }
+.blank-box.has-answer { color: #b91c1c; font-weight: 700; }
 .neighbor-box.answer-filled, .seq-cell.answer-filled { color: #b91c1c; font-weight: 700; }
 .vocab-alt-correct { color: #b91c1c; font-weight: 700; text-decoration: underline; }
 .vertical-answer { color: #b91c1c; font-weight: 700; text-align: right; padding-top: 2px; }
@@ -352,15 +364,15 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .number-cloud .even-odd-match::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.2em; height: 2.2em; transform: translate(-50%, -50%); border: 2.5px solid #dc2626; border-radius: 999px; pointer-events: none; box-sizing: border-box; }
 
 /* Partall og oddetall: Tallsky i stor boks */
-.number-cloud-box { position: relative; width: 100%; height: 290px; border: 2px solid #000; border-radius: 10px; background-color: #fff; margin-top: 8px; box-sizing: border-box; overflow: hidden; }
-.number-cloud-box .cloud-scatter-item { position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); font-size: calc(1.45rem * var(--font-scale, 1)); font-weight: 600; padding: 4px 8px; user-select: text; }
+.number-cloud-box { position: relative; width: 100%; height: 185px; border: 2px solid #000; border-radius: 10px; background-color: #fff; margin-top: 8px; box-sizing: border-box; overflow: hidden; }
+.number-cloud-box .cloud-scatter-item { position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); font-size: calc(1.75rem * var(--font-scale, 1)); font-weight: 600; padding: 4px 8px; user-select: text; line-height: 1; }
 .number-cloud-box .cloud-scatter-item.even-odd-match { color: #dc2626; }
 .number-cloud-box .cloud-scatter-item.even-odd-match::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.1em; height: 2.1em; transform: translate(-50%, -50%); border: 2.5px solid #dc2626; border-radius: 999px; pointer-events: none; box-sizing: border-box; }
 
-.sheet-section.task-size-small .number-cloud-box .cloud-scatter-item { font-size: 1.25rem; }
-.sheet-section.task-size-medium .number-cloud-box .cloud-scatter-item { font-size: 1.5rem; }
-.sheet-section.task-size-large .number-cloud-box .cloud-scatter-item { font-size: 1.8rem; }
-.sheet-section.task-size-xlarge .number-cloud-box .cloud-scatter-item { font-size: 2.1rem; }
+.sheet-section.task-size-small .number-cloud-box .cloud-scatter-item { font-size: 1.45rem; }
+.sheet-section.task-size-medium .number-cloud-box .cloud-scatter-item { font-size: 1.75rem; }
+.sheet-section.task-size-large .number-cloud-box .cloud-scatter-item { font-size: 2.05rem; }
+.sheet-section.task-size-xlarge .number-cloud-box .cloud-scatter-item { font-size: 2.35rem; }
 
 /* Tiere og enere med 2 eller 3 kolonner (én per oppgavetype) */
 .place-value-cols { display: grid; gap: 14px 18px; align-items: start; }
@@ -371,79 +383,170 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .place-value-cols.cols-3 .blank-box { min-width: 44px; }
 
 /* Knapperad med 3 knapper + grønn Ny prøve-knapp */
-.btn-row-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.btn-row-3 .btn {
-  padding: 8px 6px;
-  font-size: 0.84rem;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-
-.btn-success {
-  background-color: #16a34a;
-  color: #fff;
-  border: 1px solid #15803d;
-}
-
-.btn-success:hover {
-  background-color: #15803d;
-}
+.btn-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.btn-row-3 .btn { padding: 8px 6px; font-size: 0.84rem; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.btn-success { background-color: #16a34a; color: #fff; border: 1px solid #15803d; }
+.btn-success:hover { background-color: #15803d; }
 
 /* Ny prøve-modal: to kolonner for Norsk og Matematikk */
-.new-test-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.new-test-col {
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.new-test-col h3 {
-  margin: 0 0 2px;
-  font-size: 0.96rem;
-  color: #0f172a;
-}
-
-.new-test-col label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: #334155;
-}
-
-.new-test-col select {
-  width: 100%;
-  padding: 7px 10px;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  background-color: #fff;
-  color: #0f172a;
-}
+.new-test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.new-test-col { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.new-test-col h3 { margin: 0 0 2px; font-size: 0.96rem; color: #0f172a; }
+.new-test-col label { display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; font-weight: 600; color: #334155; }
+.new-test-col select { width: 100%; padding: 7px 10px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; background-color: #fff; color: #0f172a; }
 
 @media (max-width: 600px) {
   .new-test-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Skriftstørrelser for Ordkjeder og Ordkjeder - ruter */
+.a4-page .task-size-small .ordkjede-box,
+.a4-page .task-size-small .ordkjede-rute-word,
+.a4-page .task-size-small .ordkjede-rute-blank {
+  font-size: 1.3rem !important;
+}
+
+.a4-page .task-size-medium .ordkjede-box,
+.a4-page .task-size-medium .ordkjede-rute-word,
+.a4-page .task-size-medium .ordkjede-rute-blank {
+  font-size: 1.7rem !important;
+}
+
+.a4-page .task-size-large .ordkjede-box,
+.a4-page .task-size-large .ordkjede-rute-word,
+.a4-page .task-size-large .ordkjede-rute-blank {
+  font-size: 2.2rem !important;
+}
+
+.a4-page .task-size-xlarge .ordkjede-box,
+.a4-page .task-size-xlarge .ordkjede-rute-word,
+.a4-page .task-size-xlarge .ordkjede-rute-blank {
+  font-size: 2.75rem !important;
+}
+
+/* Gi rutene mer luft i høyden ved Stor og Ekstra stor skrift */
+.a4-page .task-size-large .ordkjede-box,
+.a4-page .task-size-large .ordkjede-rute-row {
+  min-height: 52px !important;
+}
+
+.a4-page .task-size-xlarge .ordkjede-box,
+.a4-page .task-size-xlarge .ordkjede-rute-row {
+  min-height: 64px !important;
+}
+
+/* Smal knapp under hovedraden i venstremenyen */
+.btn-compact {
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
+
+/* Svak grønn bekreftelses-popup (toast) ved lagring */
+.save-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 28px;
+  z-index: 2000;
+  background-color: #dcfce7;
+  color: #166534;
+  border: 1.5px solid #86efac;
+  border-radius: 10px;
+  padding: 11px 18px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  box-shadow: 0 8px 22px rgba(22, 101, 52, 0.16);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.save-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.btn-indigo {
+  background-color: #4f46e5;
+  color: #ffffff;
+  border: 1px solid #4338ca;
+}
+
+.btn-indigo:hover {
+  background-color: #4338ca;
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Flytende zoom-kontroll på høyresiden av arbeidsflaten */
+.zoom-controls {
+  position: fixed;
+  right: 26px;
+  bottom: 24px;
+  z-index: 95;
+  display: inline-flex;
+  align-items: center;
+  background-color: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+  gap: 2px;
+}
+
+.zoom-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s;
+}
+
+.zoom-btn:hover:not(:disabled) {
+  background-color: #334155;
+}
+
+.zoom-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.zoom-level-btn {
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  min-width: 54px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.15s;
+}
+
+.zoom-level-btn:hover {
+  background-color: #334155;
+  color: #ffffff;
 }
 
 /* 7. UTSKRIFTSREGLER */
@@ -453,7 +556,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
   .no-print { display: none !important; }
   .workspace { margin-left: 0; width: 100%; height: auto; overflow: visible; padding: 0; }
   .sheet-scroll-area { overflow: visible; padding: 0; }
-  #sheet-container { gap: 0; }
+  #sheet-container { gap: 0; zoom: 1 !important; }
   .a4-page { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 8mm 17mm 8.5mm 17mm; page-break-after: always; }
   .a4-page:last-child { page-break-after: auto; }
   [contenteditable="true"]:hover, [contenteditable="true"]:focus { background: transparent; box-shadow: none; }

@@ -32,12 +32,13 @@
           <label for="db-select">Åpne prøve (Database / Maler):</label>
           <select id="db-select"></select>
 
-          <div class="btn-row-3">
+<div class="btn-row-3">
             <button type="button" id="btn-new-blank" class="btn btn-success">📄 Ny prøve</button>
-            <button type="button" id="btn-open-save-modal" class="btn btn-primary">💾 Lagre</button>
-            <button type="button" id="btn-export-js" class="btn btn-secondary">📦 .js-fil</button>
+            <button type="button" id="btn-save-direct" class="btn btn-primary">💾 Lagre</button>
+            <button type="button" id="btn-open-save-modal" class="btn btn-indigo">📑 Lagre som</button>
           </div>
-          <button type="button" id="btn-delete-db" class="btn btn-danger hidden" style="width: 100%; margin-top: 6px;">🗑️ Slett lagret prøve</button>
+          <button type="button" id="btn-export-js" class="btn btn-secondary btn-compact" style="width: 100%; margin-top: 6px;">📦 Eksporter .js-fil</button>
+          <button type="button" id="btn-delete-db" class="btn btn-danger btn-compact hidden" style="width: 100%; margin-top: 6px;">🗑️ Slett lagret prøve</button>
         </div>
       </div>
 
@@ -121,6 +122,13 @@
       <div id="top-toolbar" class="top-toolbar no-print"></div>
       <div class="sheet-scroll-area">
         <div id="sheet-container"></div>
+
+        <!-- Flytende zoom-kontroll -->
+        <div id="zoom-controls" class="zoom-controls no-print hidden" aria-label="Zoom på ark">
+          <button type="button" id="btn-zoom-out" class="zoom-btn" title="Zoom ut">−</button>
+          <button type="button" id="btn-zoom-reset" class="zoom-level-btn" title="Tilbakestill til 100 %">100 %</button>
+          <button type="button" id="btn-zoom-in" class="zoom-btn" title="Zoom inn">+</button>
+        </div>
       </div>
     </main>
   </div>
@@ -240,6 +248,12 @@
   </div>
   <!-- Last inn bildebibliotek og trinn-filer først, deretter hovedapplikasjonen -->
   <script src="svg-bank.js"></script>
+  <script src="test/2H/2_uke_41.js"></script>
+  <script src="test/2H/2_uke_42.js"></script>
+  <script src="test/2H/2_uke_43.js"></script>
+  <script src="test/2H/2_uke_44.js"></script>
+  <script src="test/2H/2_uke_45.js"></script>
+  <script src="test/2H/2_uke_46.js"></script>
   <script src="test/2H/2_uke_47.js"></script>
   <script src="test/2H/2_uke_48.js"></script>
   <script src="test/2H/2_uke_49.js"></script>

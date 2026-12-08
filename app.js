@@ -452,24 +452,48 @@ function prepareVocabItem(rawItem) {
         }
       `;
 
-      // Bygg spesifikke valg for valgt oppgavetype
+// Bygg spesifikke valg for valgt oppgavetype
       if (slot.type === "oveord") {
+        const count = slot.count || 4;
+        if (!Array.isArray(slot.items)) slot.items = [];
+        while (slot.items.length < count) slot.items.push("");
+        const wordInputsHTML = Array.from({ length: count }, (_, wIdx) => `
+          <div class="inline-control" style="gap:6px;">
+            <label style="min-width:22px;">${wIdx + 1}.</label>
+            <input type="text" placeholder="Øveord ${wIdx + 1} (kun fasit)" value="${(slot.items[wIdx] || "").replace(/"/g, "&quot;")}" data-action="oveord-word" data-slot="${idx}" data-word-idx="${wIdx}" />
+          </div>
+        `).join("");
+
         controlsDiv.innerHTML = `
           <div class="inline-control">
             <label>Antall ord (2–16):</label>
-            <input type="number" min="2" max="16" value="${slot.count || 4}" data-action="oveord-count" data-slot="${idx}" />
+            <input type="number" min="2" max="16" value="${count}" data-action="oveord-count" data-slot="${idx}" />
           </div>
           ${sizeControls}
+          <div style="margin-top:6px; display:flex; flex-direction:column; gap:4px;">
+            ${wordInputsHTML}
+          </div>
         `;
-      } else if (slot.type === "ordkjeder") {
+
+} else if (slot.type === "ordkjeder") {
+        const wCount = slot.wordsPerChain || 3;
         controlsDiv.innerHTML = `
           <div class="inline-control">
             <label>Antall ordkjeder (2–16):</label>
             <input type="number" min="2" max="16" value="${slot.count || 4}" data-action="ordkjede-count" data-slot="${idx}" />
           </div>
+          <div class="inline-control">
+            <label>Ord per kjede:</label>
+            <select data-action="ordkjede-words" data-slot="${idx}">
+              <option value="3" ${wCount === 3 ? "selected" : ""}>3 ord</option>
+              <option value="4" ${wCount === 4 ? "selected" : ""}>4 ord</option>
+              <option value="5" ${wCount === 5 ? "selected" : ""}>5 ord</option>
+            </select>
+          </div>
           ${sizeControls}
           <button type="button" class="btn btn-secondary" data-action="regen-ordkjeder" data-slot="${idx}">🎲 Nye ordkjeder</button>
         `;
+
       } else if (slot.type === "ordkjeder_ruter") {
         const wCount = slot.wordsPerChain || 3;
         controlsDiv.innerHTML = `
@@ -610,13 +634,28 @@ function prepareVocabItem(rawItem) {
     });
   });
 
-  // Delegert lytter for alle kontroller inni modul-boksene
+// Delegert lytter for alle kontroller inni modul-boksene
   document.querySelector(".sidebar").addEventListener("input", (e) => {
     const action = e.target.dataset.action;
     if (!action) return;
     const idx = Number(e.target.dataset.slot);
     const slot = currentTest.slots[idx];
 
+    if (action === "oveord-word") {
+      const wIdx = Number(e.target.dataset.wordIdx);
+      if (!Array.isArray(slot.items)) slot.items = [];
+      slot.items[wIdx] = e.target.value;
+      if (showAnswers) renderSheet();
+      return;
+    }
+
+if (action === "ordkjede-words") {
+      const wordsCount = Number(e.target.value) || 3;
+      slot.wordsPerChain = wordsCount;
+      slot.items = generateWordChainsAsArrays(slot.count, wordsCount);
+      renderSheet();
+      return;
+    }
     if (action === "ordkjede-ruter-words") {
       const wordsCount = Number(e.target.value) || 3;
       slot.wordsPerChain = wordsCount;
@@ -631,10 +670,14 @@ function prepareVocabItem(rawItem) {
 
     if (action === "oveord-count") {
       slot.count = val;
+      if (!Array.isArray(slot.items)) slot.items = [];
+      while (slot.items.length < val) slot.items.push("");
+      slot.items = slot.items.slice(0, val);
+      renderSidebarSlots();
       renderSheet();
-    } else if (action === "ordkjede-count") {
+} else if (action === "ordkjede-count") {
       while (slot.items.length < val) {
-        slot.items.push(shuffle(getGradeData().ordkjedeOrd).slice(0, 3).join(""));
+        slot.items.push(...generateWordChainsAsArrays(1, slot.wordsPerChain || 3));
       }
       slot.items = slot.items.slice(0, val);
       slot.count = val;
@@ -674,8 +717,8 @@ function prepareVocabItem(rawItem) {
     const idx = Number(e.target.dataset.slot);
     const slot = currentTest.slots[idx];
 
-    if (action === "regen-ordkjeder") {
-      slot.items = Array.from({ length: slot.count }, () => shuffle(getGradeData().ordkjedeOrd).slice(0, 3).join(""));
+if (action === "regen-ordkjeder") {
+      slot.items = generateWordChainsAsArrays(slot.count, slot.wordsPerChain || 3);
       renderSheet();
     } else if (action === "regen-ordkjeder-ruter") {
       slot.items = generateWordChainsAsArrays(slot.count, slot.wordsPerChain || 3);
@@ -1100,7 +1143,7 @@ if (type === "place_value") {
 
 if (type === "sequences") {
       const count = existingSlot?.count || 3;
-      const cellCount = Math.min(8, Math.max(4, Number(existingSlot?.cellCount) || 5));
+      const cellCount = Math.min(8, Math.max(4, Number(existingSlot?.cellCount) || 6));
       const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 1;
       const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal + (cellCount - 1), Number(existingSlot.maxNum)) : 50;
 
@@ -1139,26 +1182,191 @@ if (type === "sequences") {
       };
     }
 
-    if (type === "number_words") {
-      const count = existingSlot?.count || 6;
-      const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 1;
-      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Number(existingSlot.maxNum)) : 99;
-      const validWords = new Set();
-      for (let n = minVal; n <= maxVal; n++) validWords.add(numberToNorwegianWord(n));
+if (type === "number_words") {
+      const onesArr = ["null", "en", "to", "tre", "fire", "fem", "seks", "sju", "åtte", "ni"];
+      const teensArr = ["ti", "elleve", "tolv", "tretten", "fjorten", "femten", "seksten", "sytten", "atten", "nitten"];
+      const tensArr = ["", "", "tjue", "tretti", "førti", "femti", "seksti", "sytti", "åtti", "nitti"];
 
-      const kept = prevItems.filter((w) => validWords.has(w)).slice(0, count);
-      const needed = count - kept.length;
-      const poolSize = maxVal - minVal + 1;
-      const chosenWords = [...kept];
-      let safety = 0;
-      while (chosenWords.length < count && safety < 300) {
-        safety++;
-        const w = numberToNorwegianWord(randInt(minVal, maxVal));
-        if (poolSize >= count && chosenWords.includes(w)) continue;
-        chosenWords.push(w);
+      const under1000ToWords = (n, useEttForOne = false) => {
+        if (n === 0) return "";
+        const h = Math.floor(n / 100);
+        const rest = n % 100;
+        const parts = [];
+        if (h === 1) parts.push("ett hundre");
+        else if (h > 1) parts.push(`${onesArr[h]} hundre`);
+
+        if (rest > 0) {
+          if (h > 0) parts.push("og");
+          if (rest === 1 && useEttForOne) parts.push("ett");
+          else if (rest < 10) parts.push(onesArr[rest]);
+          else if (rest < 20) parts.push(teensArr[rest - 10]);
+          else {
+            const t = Math.floor(rest / 10);
+            const o = rest % 10;
+            parts.push(o === 0 ? tensArr[t] : `${tensArr[t]}${onesArr[o]}`);
+          }
+        }
+        return parts.join(" ");
+      };
+
+      const fullNumberToNorwegianWord = (num) => {
+        const n = Math.floor(Number(num));
+        if (!Number.isFinite(n) || n < 0) return String(num);
+        if (n === 0) return "null";
+        if (n > 999999) return String(n);
+
+        const thousands = Math.floor(n / 1000);
+        const rest = n % 1000;
+        const parts = [];
+
+        if (thousands === 1) {
+          parts.push("ett tusen");
+        } else if (thousands > 1) {
+          parts.push(`${under1000ToWords(thousands, true)} tusen`);
+        }
+
+        if (rest > 0) {
+          if (thousands > 0 && rest < 100) parts.push("og");
+          parts.push(under1000ToWords(rest, false));
+        }
+
+        return parts.join(" ");
+      };
+
+      const parseExistingWord = (w) => {
+        const s = String(w).toLowerCase().trim();
+        if (/^\d+$/.test(s)) return Number(s);
+        const tokenMap = {
+          null: 0, en: 1, ett: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, åtte: 8, ni: 9,
+          ti: 10, elleve: 11, tolv: 12, tretten: 13, fjorten: 14, femten: 15, seksten: 16, sytten: 17, atten: 18, nitten: 19,
+          tjue: 20, tretti: 30, førti: 40, femti: 50, seksti: 60, sytti: 70, åtti: 80, nitti: 90
+        };
+        const parseSub = (chunk) => {
+          let total = 0;
+          let cur = 0;
+          const words = chunk.replace(/\bog\b/g, " ").trim().split(/\s+/).filter(Boolean);
+          for (const tok of words) {
+            if (tok === "hundre") {
+              total += (cur || 1) * 100;
+              cur = 0;
+            } else if (tokenMap[tok] !== undefined) {
+              cur += tokenMap[tok];
+            } else {
+              let matchedCompound = false;
+              for (const [tWord, tVal] of Object.entries(tokenMap)) {
+                if (tVal >= 20 && tok.startsWith(tWord)) {
+                  const rest = tok.slice(tWord.length);
+                  if (tokenMap[rest] !== undefined) {
+                    cur += tVal + tokenMap[rest];
+                    matchedCompound = true;
+                    break;
+                  }
+                }
+              }
+              if (!matchedCompound) return null;
+            }
+          }
+          return total + cur;
+        };
+
+        const tusenParts = s.split(/\btusen\b/);
+        if (tusenParts.length === 2) {
+          const left = tusenParts[0].trim() ? parseSub(tusenParts[0]) : 1;
+          const right = tusenParts[1].trim() ? parseSub(tusenParts[1]) : 0;
+          if (left === null || right === null) return null;
+          return left * 1000 + right;
+        }
+        return parseSub(s);
+      };
+
+      const count = Math.max(1, Number(existingSlot?.count) || 6);
+      const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Math.floor(Number(existingSlot.minNum))) : 1;
+      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Math.floor(Number(existingSlot.maxNum))) : 99;
+
+      // Bygg aktive bolker strengt avgrenset til [minVal, maxVal]
+      const bucketDefs = [
+        [0, 9],
+        [10, 19],
+        [20, 99],
+        [100, 999],
+        [1000, 9999],
+        [10000, 99999],
+        [100000, 999999]
+      ];
+      const buckets = [];
+      for (const [rMin, rMax] of bucketDefs) {
+        const bMin = Math.max(minVal, rMin);
+        const bMax = Math.min(maxVal, rMax);
+        if (bMin <= bMax) {
+          buckets.push({ min: bMin, max: bMax, size: bMax - bMin + 1 });
+        }
       }
-      return { type: "number_words", count, minNum: minVal, maxNum: maxVal, items: chosenWords, fontSize: existingSlot?.fontSize || "medium" };
+      if (buckets.length === 0) {
+        buckets.push({ min: minVal, max: maxVal, size: maxVal - minVal + 1 });
+      }
+
+      // Behold kun eksisterende tall som faktisk ligger innenfor [minVal, maxVal] og uten duplikater
+      const usedNums = new Set();
+      const keptNums = [];
+      for (const w of prevItems) {
+        if (keptNums.length >= count) break;
+        const parsed = parseExistingWord(w);
+        if (parsed !== null && parsed >= minVal && parsed <= maxVal && !usedNums.has(parsed)) {
+          usedNums.add(parsed);
+          keptNums.push(parsed);
+        }
+      }
+
+      const generatedNums = [];
+      const totalAvailable = maxVal - minVal + 1;
+
+      while (keptNums.length + generatedNums.length < count) {
+        // Tell hvor mange tall hver bolk allerede har fått, og finn ledig kapasitet i bolken
+        const bucketStats = buckets.map((b, idx) => {
+          const inBucket = [...keptNums, ...generatedNums].filter((n) => n >= b.min && n <= b.max).length;
+          const freeCapacity = Math.max(0, b.size - inBucket);
+          return { ...b, idx, inBucket, freeCapacity };
+        });
+
+        // Velg blant bolker som har ledig plass (eller alle hvis totalAvailable < count)
+        const candidates = totalAvailable >= count
+          ? bucketStats.filter((b) => b.freeCapacity > 0)
+          : bucketStats;
+
+        // Prioriter bolkene som har færrest valgte tall hittil
+        const minCountInBucket = Math.min(...candidates.map((b) => b.inBucket));
+        const leastFilled = candidates.filter((b) => b.inBucket === minCountInBucket);
+        const chosenBucket = leastFilled[randInt(0, leastFilled.length - 1)];
+
+        let num = randInt(chosenBucket.min, chosenBucket.max);
+        let safety = 0;
+        while (totalAvailable >= count && usedNums.has(num) && safety < 200) {
+          num = randInt(chosenBucket.min, chosenBucket.max);
+          safety++;
+        }
+
+        usedNums.add(num);
+        generatedNums.push(num);
+      }
+
+      // Stokk de nygenererte tallene slik at bolkene blandes naturlig på arket
+      for (let i = generatedNums.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [generatedNums[i], generatedNums[j]] = [generatedNums[j], generatedNums[i]];
+      }
+
+      const finalWords = [...keptNums, ...generatedNums].map((n) => fullNumberToNorwegianWord(n));
+
+      return {
+        type: "number_words",
+        count,
+        minNum: minVal,
+        maxNum: maxVal,
+        items: finalWords,
+        fontSize: existingSlot?.fontSize || "medium"
+      };
     }
+
 
 if (type === "even_odd") {
       const count = existingSlot?.count || 10;
@@ -1192,7 +1400,6 @@ if (type === "even_odd") {
         const basePerBucket = Math.floor(n / buckets.length);
         let remainder = n % buckets.length;
 
-        // Gi evt. restplasser til tilfeldige bøtter (f.eks. 10 tall over 4 bøtter => 2, 2, 3, 3)
         const bucketIndices = buckets.map((_, idx) => idx);
         for (let i = bucketIndices.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -1218,7 +1425,6 @@ if (type === "even_odd") {
           }
         });
 
-        // Stokk rekkefølgen slik at tallene ikke står sortert fra minst til størst
         for (let i = generated.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [generated[i], generated[j]] = [generated[j], generated[i]];
@@ -1229,37 +1435,11 @@ if (type === "even_odd") {
       const extra = generateBucketedNumbers(needed, minVal, maxVal, kept);
       const items = [...kept, ...extra];
 
-      const generateCloudPositions = (n) => {
-        const cols = n <= 6 ? 3 : n <= 12 ? 4 : 5;
-        const rows = Math.ceil(n / cols);
-        const cells = Array.from({ length: rows * cols }, (_, i) => i);
-        for (let i = cells.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [cells[i], cells[j]] = [cells[j], cells[i]];
-        }
-        const xPad = 11;
-        const yPad = 16;
-        const cellW = (100 - xPad * 2) / cols;
-        const cellH = (100 - yPad * 2) / rows;
-        return Array.from({ length: n }, (_, idx) => {
-          const cell = cells[idx];
-          const c = cell % cols;
-          const r = Math.floor(cell / cols);
-          const jitterX = (Math.random() - 0.5) * cellW * 0.55;
-          const jitterY = (Math.random() - 0.5) * cellH * 0.55;
-          return {
-            x: Number((xPad + (c + 0.5) * cellW + jitterX).toFixed(1)),
-            y: Number((yPad + (r + 0.5) * cellH + jitterY).toFixed(1)),
-            rot: Math.floor(Math.random() * 17) - 8
-          };
-        });
-      };
-
-      const prevPos = Array.isArray(existingSlot?.positions) ? existingSlot.positions : [];
-      const positions =
-        prevPos.length === items.length && needed === 0
-          ? prevPos
-          : generateCloudPositions(items.length);
+      // Bytt automatisk til neste spredningsmønster (0 -> 1 -> 2 -> 0) når nye tall genereres
+      const scatterPreset =
+        existingSlot && needed > 0
+          ? ((existingSlot.scatterPreset || 0) + 1) % 3
+          : existingSlot?.scatterPreset || 0;
 
       return {
         type: "even_odd",
@@ -1269,12 +1449,11 @@ if (type === "even_odd") {
         minNum: minVal,
         maxNum: maxVal,
         items,
-        positions,
+        scatterPreset,
         fontSize: existingSlot?.fontSize || "medium"
       };
     }
   }
-
 
   function generateMathData() {
     migrateLegacyMathSlots(currentTest);
@@ -1420,7 +1599,7 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
         `;
 
 } else if (slot.type === "sequences") {
-        const cCount = slot.cellCount || 5;
+        const cCount = slot.cellCount || 6;
         extraControls = `
           <div class="inline-control">
             <label>Antall ruter per rekke:</label>
@@ -1617,8 +1796,21 @@ if (!slot || slot.type === "none") return "";
     const activeSize = slot.fontSize && slot.fontSize !== "inherit" ? slot.fontSize : currentTest.fontSize || "medium";
     const taskSizeClass = ` task-size-${activeSize}`;
 
-    if (slot.type === "oveord") {
-      const boxes = Array.from({ length: slot.count }, (_, i) => `<div class="oveord-box" contenteditable="true">${i + 1}</div>`).join("");
+if (slot.type === "oveord") {
+      const words = Array.isArray(slot.items) ? slot.items : [];
+      const boxes = Array.from({ length: slot.count }, (_, i) => {
+        const ansWord = showAnswers && words[i] ? words[i] : "";
+        return `
+          <div class="oveord-box">
+            <span class="oveord-num">${i + 1}</span>
+            ${
+              showAnswers
+                ? `<span class="oveord-answer answer-key-text" contenteditable="true" data-bind="oveord-word" data-slot="${slotIdx}" data-item="${i}">${ansWord}</span>`
+                : ""
+            }
+          </div>
+        `;
+      }).join("");
       return `
         <div class="sheet-section${taskSizeClass}">
           <div class="section-title" contenteditable="true">Øveord.</div>
@@ -1627,14 +1819,26 @@ if (!slot || slot.type === "none") return "";
       `;
     }
 
-    if (slot.type === "ordkjeder") {
+if (slot.type === "ordkjeder") {
       const boxes = slot.items
-        .map(
-          (kjede, i) =>
-            `<div class="ordkjede-box" contenteditable="true" data-bind="ordkjede" data-slot="${slotIdx}" data-item="${i}">${
-              showAnswers ? formatWordChainAnswer(kjede) : kjede
-            }</div>`
-        )
+        .map((kjede, i) => {
+          const isArr = Array.isArray(kjede);
+          const cleanWords = isArr
+            ? kjede
+            : formatWordChainAnswer(kjede)
+                .replace(/<[^>]*>/g, " ")
+                .replace(/\|/g, " ")
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+          const plainText = cleanWords.join("");
+          const spacedText = cleanWords.join(" ");
+          const answerHTML = cleanWords.join('<span class="answer-key-text">|</span>');
+
+          return `<div class="ordkjede-box" contenteditable="true" data-bind="ordkjede" data-slot="${slotIdx}" data-item="${i}" data-spaced="${spacedText}" title="Klikk for å redigere ord (skill med mellomrom)">${
+            showAnswers ? answerHTML : plainText
+          }</div>`;
+        })
         .join("");
       return `
         <div class="sheet-section${taskSizeClass}">
@@ -2029,32 +2233,73 @@ if (slot.type === "sequences") {
       `;
     }
 
-    if (slot.type === "number_words") {
-      const wordMap = {
+if (slot.type === "number_words") {
+      const tokenMap = {
         null: 0, en: 1, ett: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, åtte: 8, ni: 9,
         ti: 10, elleve: 11, tolv: 12, tretten: 13, fjorten: 14, femten: 15, seksten: 16, sytten: 17, atten: 18, nitten: 19,
         tjue: 20, tretti: 30, førti: 40, femti: 50, seksti: 60, sytti: 70, åtti: 80, nitti: 90
       };
-      const parseWord = (w) => {
-        const clean = w.toLowerCase().trim();
-        if (wordMap[clean] !== undefined) return wordMap[clean];
-        for (const [tWord, tVal] of Object.entries(wordMap)) {
-          if (tVal >= 20 && clean.startsWith(tWord)) {
-            const rest = clean.slice(tWord.length);
-            if (wordMap[rest] !== undefined) return tVal + wordMap[rest];
+
+      const parseSubChunk = (chunk) => {
+        let total = 0;
+        let cur = 0;
+        const tokens = chunk.replace(/\bog\b/g, " ").trim().split(/\s+/).filter(Boolean);
+        for (const tok of tokens) {
+          if (tok === "hundre") {
+            total += (cur || 1) * 100;
+            cur = 0;
+          } else if (tokenMap[tok] !== undefined) {
+            cur += tokenMap[tok];
+          } else {
+            let matched = false;
+            for (const [tWord, tVal] of Object.entries(tokenMap)) {
+              if (tVal >= 20 && tok.startsWith(tWord)) {
+                const rest = tok.slice(tWord.length);
+                if (tokenMap[rest] !== undefined) {
+                  cur += tVal + tokenMap[rest];
+                  matched = true;
+                  break;
+                }
+              }
+            }
+            if (!matched) return null;
           }
         }
-        return "";
+        return total + cur;
       };
+
+      const parseWord = (w) => {
+        const clean = String(w).toLowerCase().trim();
+        if (/^\d+$/.test(clean)) return Number(clean);
+        const tusenParts = clean.split(/\btusen\b/);
+        if (tusenParts.length === 2) {
+          const left = tusenParts[0].trim() ? parseSubChunk(tusenParts[0]) : 1;
+          const right = tusenParts[1].trim() ? parseSubChunk(tusenParts[1]) : 0;
+          if (left === null || right === null) return "";
+          return left * 1000 + right;
+        }
+        const res = parseSubChunk(clean);
+        return res === null ? "" : res;
+      };
+
+      const maxLen = slot.items.reduce((m, w) => Math.max(m, String(w).length), 0);
+      let cols = 3;
+      if (maxLen > 24 || (maxLen > 18 && (activeSize === "large" || activeSize === "xlarge"))) {
+        cols = 1;
+      } else if (maxLen > 12 || activeSize === "xlarge") {
+        cols = 2;
+      }
+
+      const wideAnswer = Number(slot.maxNum || 0) >= 1000 || maxLen > 16;
 
       return `
         <div class="sheet-section${taskSizeClass}">
           <div class="section-title" contenteditable="true">Skriv tallet.</div>
-          <div class="number-words-grid">
+          <div class="number-words-grid cols-${cols}">
             ${slot.items
-              .map((ord) => {
+              .map((ord, idx) => {
                 const val = showAnswers ? parseWord(ord) : "";
-                return `<div class="math-item">${ord} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${val}</span></div>`;
+                return `<div class="math-item"><span class="word-label editable-num" contenteditable="true" data-nw-idx="${idx}">${ord}</span> <span>=</span> <span class="blank-box ${wideAnswer ? "wide-blank" : ""} ${showAnswers ? "has-answer" : ""}">${val}</span></div>`;
               })
               .join("")}
           </div>
@@ -2062,21 +2307,59 @@ if (slot.type === "sequences") {
       `;
     }
 
-    if (slot.type === "even_odd") {
+if (slot.type === "even_odd") {
       const wantOdd = slot.target === "odd";
       const label = wantOdd ? "oddetallene" : "partallene";
       const isBox = slot.layout === "box";
 
       if (isBox) {
-        const positions = Array.isArray(slot.positions) ? slot.positions : [];
+        const count = slot.items.length;
+        const cols = count <= 4 ? 2 : count <= 6 ? 3 : count <= 8 ? 4 : 5;
+        const rows = Math.max(1, Math.ceil(count / cols));
+        const preset = (slot.scatterPreset || 0) % 3;
+
         return `
           <div class="sheet-section${taskSizeClass}">
             <div class="section-title" contenteditable="true">Sett ring rundt alle ${label}.</div>
             <div class="number-cloud-box">${slot.items
               .map((n, i) => {
                 const isMatch = wantOdd ? Number(n) % 2 !== 0 : Number(n) % 2 === 0;
-                const pos = positions[i] || { x: 15 + ((i * 19) % 70), y: 25 + ((i * 23) % 55), rot: 0 };
-                return `<div class="cloud-scatter-item editable-num ${showAnswers && isMatch ? "even-odd-match" : ""}" style="left:${pos.x}%; top:${pos.y}%; --rot:${pos.rot}deg;" contenteditable="true" inputmode="numeric" data-eo-idx="${i}">${n}</div>`;
+                const col = i % cols;
+                const row = Math.floor(i / cols);
+
+                const padX = 11;
+                const padY = rows === 1 ? 50 : 24;
+                const cellW = (100 - padX * 2) / cols;
+                const cellH = rows === 1 ? 0 : (100 - padY * 2) / (rows - 1);
+
+                const baseX = padX + cellW * (col + 0.5);
+                const baseY = rows === 1 ? 50 : padY + cellH * row;
+
+                let offsetX = 0;
+                let offsetY = 0;
+                let rot = 0;
+
+                if (preset === 0) {
+                  // Mønster 0: Myk bølgeform gjennom boksen
+                  offsetX = Math.sin(i * 1.4) * (cellW * 0.16);
+                  offsetY = Math.cos(col * 1.3 + row) * (rows === 1 ? 16 : cellH * 0.18);
+                  rot = ((i % 3) - 1) * 5;
+                } else if (preset === 1) {
+                  // Mønster 1: Sikk-sakk / diagonal forskyvning
+                  offsetX = (row % 2 === 0 ? -1 : 1) * (cellW * 0.18);
+                  offsetY = (col % 2 === 0 ? -1 : 1) * (rows === 1 ? 18 : cellH * 0.19);
+                  rot = (col % 2 === 0 ? -6 : 6);
+                } else {
+                  // Mønster 2: Klassisk tallsky (spredt og forskjøvet)
+                  offsetX = (((i * 41 + 7) % 11) - 5) * (cellW * 0.045);
+                  offsetY = (((i * 29 + 3) % 11) - 5) * (rows === 1 ? 3.5 : cellH * 0.042);
+                  rot = (((i * 23 + 5) % 15) - 7);
+                }
+
+                const x = Math.max(8, Math.min(92, baseX + offsetX)).toFixed(1);
+                const y = Math.max(17, Math.min(83, baseY + offsetY)).toFixed(1);
+
+                return `<div class="cloud-scatter-item editable-num ${showAnswers && isMatch ? "even-odd-match" : ""}" style="left:${x}%; top:${y}%; --rot:${rot}deg;" contenteditable="true" inputmode="numeric" data-eo-idx="${i}">${n}</div>`;
               })
               .join("")}</div>
           </div>
@@ -2095,7 +2378,6 @@ if (slot.type === "sequences") {
         </div>
       `;
     }
-
     return "";
   }
 
@@ -2407,8 +2689,9 @@ function renderSheetBodyOnly() {
               <span class="sheet-week-pill">Uke <span contenteditable="true">${currentTest.uke}</span></span>
             </div>
             <div class="header-field">
-              <span>Navn:</span>
-              <span class="line-fill" contenteditable="true"></span>
+              ${showAnswers
+                ? `<span class="fasit-badge">FASIT</span>`
+                : `<span>Navn:</span><span class="line-fill" contenteditable="true"></span>`}
             </div>
           </div>
           <div class="slots-container">
@@ -2418,9 +2701,10 @@ function renderSheetBodyOnly() {
       </div>
     `;
 
-    if (currentTest.showPage2) {
+if (currentTest.showPage2) {
       html += `
         <div class="${page2Classes}" data-page="2">
+          ${showAnswers ? `<div class="math-fasit-header"><span class="fasit-badge">FASIT</span></div>` : ""}
           <div class="math-slots-container">${renderMathContent()}</div>
           ${renderFooterHTML(currentTest.footerStyle)}
         </div>
@@ -2556,7 +2840,11 @@ function renderFooterHTML(footerStyle = "standard") {
         const bind = el.dataset.bind;
         const slot = currentTest.slots[Number(el.dataset.slot)];
         const itemIdx = Number(el.dataset.item);
-
+if (bind === "oveord-word") {
+          if (!Array.isArray(slot.items)) slot.items = [];
+          slot.items[itemIdx] = el.textContent.trim();
+          renderSidebarSlots();
+        }
         if (bind === "les-tekst") {
           slot.items[itemIdx].tekst = el.innerHTML;
           renderSheet(); // Kontroller at utvidet tekst fortsatt får plass på 1 side
@@ -2607,7 +2895,7 @@ sheetContainer.addEventListener("focusin", (e) => {
 
       if (!activeEl.isConnected) return;
 
-      if (activeEl.dataset.bind === "ordkjede-rute" && activeEl.dataset.spaced) {
+      if ((activeEl.dataset.bind === "ordkjede-rute" || activeEl.dataset.bind === "ordkjede") && activeEl.dataset.spaced) {
         activeEl.textContent = activeEl.dataset.spaced;
       }
 
@@ -2658,15 +2946,20 @@ sheetContainer.addEventListener("focusin", (e) => {
       return;
     }
 
-    // 0b. Vanlige ordkjeder (uten ruter): lagre teksten uten linjeskift
+// 0b. Vanlige ordkjeder (uten ruter): lagre ordene delt på mellomrom
     if (el.dataset.bind === "ordkjede") {
       const sIdx = Number(el.dataset.slot);
       const iIdx = Number(el.dataset.item);
       const slot = currentTest.slots[sIdx];
       if (slot && Array.isArray(slot.items)) {
-        const clean = el.textContent.trim();
-        if (clean) {
-          slot.items[iIdx] = clean;
+        const words = el.textContent
+          .replace(/\|/g, " ")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean);
+        if (words.length > 0) {
+          slot.items[iIdx] = words;
+          slot.wordsPerChain = Math.min(5, Math.max(3, words.length));
         }
         renderSheet();
       }
@@ -2816,13 +3109,71 @@ sheetContainer.addEventListener("focusin", (e) => {
       return;
     }
 
-    // 7. Partall og oddetall
+// 7. Partall og oddetall
     if (el.dataset.eoIdx !== undefined) {
       const slot = getMathSlotFromEl(el);
       const idx = Number(el.dataset.eoIdx);
       const val = parseDigits(el, 5);
       if (slot && slot.items[idx] !== undefined && val !== null) {
         slot.items[idx] = val;
+      }
+      renderSheet();
+      return;
+    }
+
+    // 8. Tallord til tall: gjør siffer om til norsk tallord ved redigering på arket
+    if (el.dataset.nwIdx !== undefined) {
+      const slot = getMathSlotFromEl(el);
+      const idx = Number(el.dataset.nwIdx);
+      const raw = el.textContent.replace(/=/g, "").trim();
+
+      if (slot && slot.items[idx] !== undefined && raw !== "") {
+        const digitsOnly = raw.replace(/\s+/g, "");
+        if (/^\d+$/.test(digitsOnly)) {
+          const num = Math.min(999999, Math.max(0, Number(digitsOnly)));
+          const ones = ["null", "en", "to", "tre", "fire", "fem", "seks", "sju", "åtte", "ni"];
+          const teens = ["ti", "elleve", "tolv", "tretten", "fjorten", "femten", "seksten", "sytten", "atten", "nitten"];
+          const tens = ["", "", "tjue", "tretti", "førti", "femti", "seksti", "sytti", "åtti", "nitti"];
+
+          const sub1000 = (n, useEtt = false) => {
+            if (n === 0) return "";
+            const h = Math.floor(n / 100);
+            const r = n % 100;
+            const p = [];
+            if (h === 1) p.push("ett hundre");
+            else if (h > 1) p.push(`${ones[h]} hundre`);
+            if (r > 0) {
+              if (h > 0) p.push("og");
+              if (r === 1 && useEtt) p.push("ett");
+              else if (r < 10) p.push(ones[r]);
+              else if (r < 20) p.push(teens[r - 10]);
+              else {
+                const t = Math.floor(r / 10);
+                const o = r % 10;
+                p.push(o === 0 ? tens[t] : `${tens[t]}${ones[o]}`);
+              }
+            }
+            return p.join(" ");
+          };
+
+          const toWords = (n) => {
+            if (n === 0) return "null";
+            const th = Math.floor(n / 1000);
+            const rem = n % 1000;
+            const p = [];
+            if (th === 1) p.push("ett tusen");
+            else if (th > 1) p.push(`${sub1000(th, true)} tusen`);
+            if (rem > 0) {
+              if (th > 0 && rem < 100) p.push("og");
+              p.push(sub1000(rem, false));
+            }
+            return p.join(" ");
+          };
+
+          slot.items[idx] = toWords(num);
+        } else {
+          slot.items[idx] = raw;
+        }
       }
       renderSheet();
     }
@@ -3019,8 +3370,43 @@ function renderAll() {
     alert(`Prøven «${tittel}» er opprettet og lagret i databasen.\n\nHusk å klikke på «💾 Lagre» dersom du gjør endringer i prøven etterpå!`);
   });
 
+// --- GRØNN TOAST-BEKREFTELSE VED LAGRING ---
+  let saveToastTimer = null;
+  const showSaveToast = (message) => {
+    let toast = document.getElementById("save-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "save-toast";
+      toast.className = "save-toast no-print";
+      document.body.appendChild(toast);
+    }
+    toast.textContent = message;
+    void toast.offsetWidth;
+    toast.classList.add("show");
+
+    clearTimeout(saveToastTimer);
+    saveToastTimer = setTimeout(() => {
+      toast.classList.remove("show");
+    }, 2600);
+  };
+
+  const setSaveButtonsEnabled = (enabled) => {
+    ["btn-save-direct", "btn-open-save-modal", "btn-export-js"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = !enabled;
+    });
+  };
+
+  // Oppdater knappestatus automatisk hver gang arket vises eller skjules
+  const syncSaveButtonsState = () => {
+    const hasActiveSheet = Boolean(sheetContainer.querySelector(".a4-page"));
+    setSaveButtonsEnabled(hasActiveSheet);
+  };
+  new MutationObserver(syncSaveButtonsState).observe(sheetContainer, { childList: true });
+
   const saveModal = document.getElementById("save-modal");
   const openSaveModal = () => {
+    if (!sheetContainer.querySelector(".a4-page")) return;
     weekInput.value = currentTest.uke || "38";
     titleInput.value = currentTest.tittel || `Uke ${weekInput.value}`;
     saveModal.classList.remove("hidden");
@@ -3029,6 +3415,35 @@ function renderAll() {
   };
   const closeSaveModal = () => saveModal.classList.add("hidden");
 
+  // "Lagre" (direkte lagring av gjeldende prøve + grønn toast)
+  document.getElementById("btn-save-direct")?.addEventListener("click", () => {
+    if (!sheetContainer.querySelector(".a4-page")) return;
+    if (!currentTest || !Array.isArray(currentTest.slots)) return;
+
+    // Hvis prøven er en fast mal som ikke er lagret i nettleser-databasen ennå, åpne "Lagre som"
+    if (!currentTest.isCustomSaved || !currentTest.id) {
+      openSaveModal();
+      return;
+    }
+
+    const saved = getSavedTests();
+    currentTest.grade = String(gradeSelect.value || currentTest.grade || "2");
+    delete currentTest.isFolderTest;
+
+    const idx = saved.findIndex((t) => t.id === currentTest.id);
+    if (idx !== -1) {
+      saved[idx] = deepClone(currentTest);
+    } else {
+      saved.unshift(deepClone(currentTest));
+    }
+
+    saveTestsToStorage(saved);
+    populateDatabaseDropdown();
+    if (dbSelect) dbSelect.value = `saved:${currentTest.id}`;
+    showSaveToast(`✓ «${currentTest.tittel || "Prøven"}» er lagret`);
+  });
+
+  // "Lagre som" (åpner modal for å lagre som ny prøve)
   document.getElementById("btn-open-save-modal")?.addEventListener("click", openSaveModal);
   document.getElementById("btn-close-save-modal")?.addEventListener("click", closeSaveModal);
   document.getElementById("btn-cancel-save-modal")?.addEventListener("click", closeSaveModal);
@@ -3038,39 +3453,28 @@ function renderAll() {
 
   document.getElementById("btn-save-db").addEventListener("click", () => {
     const saved = getSavedTests();
-    const prevTitle = (currentTest.tittel || "").trim();
     const tittel = titleInput.value.trim() || `Prøve uke ${weekInput.value}`;
     currentTest.tittel = tittel;
     currentTest.uke = weekInput.value;
     currentTest.grade = String(gradeSelect.value || currentTest.grade || "2");
     delete currentTest.isFolderTest;
 
-    const isSameSavedEntry =
-      currentTest.isCustomSaved &&
-      currentTest.id &&
-      prevTitle.toLowerCase() === tittel.toLowerCase();
-
-    if (isSameSavedEntry) {
-      const idx = saved.findIndex((t) => t.id === currentTest.id);
-      if (idx !== -1) {
-        saved[idx] = deepClone(currentTest);
-      } else {
-        saved.unshift(deepClone(currentTest));
-      }
-    } else {
-      currentTest.id = "test_" + Date.now();
-      currentTest.isCustomSaved = true;
-      saved.unshift(deepClone(currentTest));
-    }
+    // "Lagre som" oppretter alltid en ny kopi i arkivet
+    currentTest.id = "test_" + Date.now();
+    currentTest.isCustomSaved = true;
+    saved.unshift(deepClone(currentTest));
 
     saveTestsToStorage(saved);
     populateDatabaseDropdown();
+    if (dbSelect) dbSelect.value = `saved:${currentTest.id}`;
     closeSaveModal();
     renderSheet();
-    alert(`Lagret «${tittel}» i databasen!`);
+    showSaveToast(`✓ Lagret ny prøve: «${tittel}»`);
   });
 
   document.getElementById("btn-export-js")?.addEventListener("click", () => {
+    if (!sheetContainer.querySelector(".a4-page")) return;
+
     const grade = String(gradeSelect.value || currentTest.grade || "2");
     const uke = (weekInput.value || "50").toString().trim();
     const tittel = titleInput.value.trim() || `Uke ${uke}`;
@@ -3113,6 +3517,7 @@ function renderAll() {
     currentTest.isCustomSaved = false;
     populateDatabaseDropdown();
     renderWelcomeScreen();
+    setSaveButtonsEnabled(false);
   });
 
   weekInput.addEventListener("input", (e) => {
@@ -3168,7 +3573,44 @@ function renderAll() {
     });
   });
 
+// --- FLYTENDE ZOOM-KONTROLL ---
+  let currentZoom = 100;
+  const zoomControls = document.getElementById("zoom-controls");
+  const btnZoomIn = document.getElementById("btn-zoom-in");
+  const btnZoomOut = document.getElementById("btn-zoom-out");
+  const btnZoomReset = document.getElementById("btn-zoom-reset");
+
+  const applySheetZoom = () => {
+    sheetContainer.style.zoom = `${currentZoom}%`;
+    if (btnZoomReset) btnZoomReset.textContent = `${currentZoom} %`;
+    if (btnZoomOut) btnZoomOut.disabled = currentZoom <= 60;
+    if (btnZoomIn) btnZoomIn.disabled = currentZoom >= 160;
+  };
+
+  btnZoomIn?.addEventListener("click", () => {
+    currentZoom = Math.min(160, currentZoom + 10);
+    applySheetZoom();
+  });
+
+  btnZoomOut?.addEventListener("click", () => {
+    currentZoom = Math.max(60, currentZoom - 10);
+    applySheetZoom();
+  });
+
+  btnZoomReset?.addEventListener("click", () => {
+    currentZoom = 100;
+    applySheetZoom();
+  });
+
+  // Vis zoom-kontroll bare når det er et aktivt A4-ark på skjermen
+  const syncZoomVisibility = () => {
+    const hasSheet = Boolean(sheetContainer.querySelector(".a4-page"));
+    zoomControls?.classList.toggle("hidden", !hasSheet);
+  };
+  new MutationObserver(syncZoomVisibility).observe(sheetContainer, { childList: true });
+
   // Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve
   populateDatabaseDropdown();
   renderWelcomeScreen();
+  setSaveButtonsEnabled(false);
 });

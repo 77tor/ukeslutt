@@ -38,13 +38,13 @@ window.SVG_BANK = {
   blomst: {
     navn: "Blomst",
     kortTekst: "Blomsten er rød.",
-    standardTekst: "Blomsten var gul i midten og hadde røde blader rundt.",
+    standardTekst: "Blomsten er gul og rød",
     langTekst: "Den fine blomsten er gul i midten og har røde blader og grønn stilk.",
     src: "bilder/blomst.png"
   },
   boker: {
     navn: "Bøker",
-    kortTekst: "Det er tre bøker.",
+    kortTekst: "Bøkene er røde.",
     standardTekst: "Alle bøkene har forskjellige farger.",
     langTekst: "Det ligger en stabel med bøker som har røde, blå og grønne permer.",
     src: "bilder/boker.png"
@@ -66,8 +66,8 @@ window.SVG_BANK = {
   butikk: {
     navn: "Butikk",
     kortTekst: "Butikken er gul.",
-    standardTekst: "Butikken var rød og gul med en oransje dør.",
-    langTekst: "Den lille butikken har rødt tak, gule vegger og en oransje dør.",
+    standardTekst: "Butikken var gul med oransje dør.",
+    langTekst: "Den lille butikken har sort tak, gule vegger og en oransje dør.",
     src: "bilder/butikk.png"
   },
   caps: {
@@ -80,14 +80,14 @@ window.SVG_BANK = {
   dinosaur: {
     navn: "Dinosaur",
     kortTekst: "Dinosauren er grønn.",
-    standardTekst: "Dinosauren var grønn med gule pigger og mage.",
+    standardTekst: "Dinosauren var grønn med gule pigger.",
     langTekst: "Den blide dinosauren har grønn kropp med gule pigger på ryggen og gul mage.",
     src: "bilder/dinosaur.png"
   },
   drage: {
     navn: "Drage (flyvende)",
     kortTekst: "Dragen er gul.",
-    standardTekst: "Dragen flyr.<br>Dragen er gul og grønn.",
+    standardTekst: "Dragen er gul og grønn.",
     langTekst: "Dragen flyr høyt oppe i lufta og har en gul og grønn hale.",
     src: "bilder/drage.png"
   },
@@ -143,7 +143,7 @@ window.SVG_BANK = {
   frosk: {
     navn: "Frosk",
     kortTekst: "Frosken er grønn.",
-    standardTekst: "Den grønne frosken hadde et rosa hjerte på magen.",
+    standardTekst: "Den grønne frosken er rosa på magen.",
     langTekst: "Den glade, grønne frosken sitter helt stille og har et rosa hjerte på magen.",
     src: "bilder/frosk.png"
   },
@@ -178,14 +178,14 @@ window.SVG_BANK = {
   hare: {
     navn: "Hare",
     kortTekst: "Haren er brun.",
-    standardTekst: "Haren har brun pels med rosa nese, ører og hale.",
+    standardTekst: "Haren har brun pels med rosa nese.",
     langTekst: "Den lille haren har myk, brun pels med rosa nese, lange ører og liten hale.",
     src: "bilder/hare.png"
   },
   hatt: {
     navn: "Hatt",
     kortTekst: "Hatten er lilla.",
-    standardTekst: "Hatten var lilla og rosa med en gul blomst.",
+    standardTekst: "Hatten var lilla med en gul blomst.",
     langTekst: "Den fine sommerhatten er lilla med et rosa bånd og en gul blomst.",
     src: "bilder/hatt.png"
   },
@@ -233,8 +233,8 @@ window.SVG_BANK = {
   },
   klosser: {
     navn: "Klosser",
-    kortTekst: "Klossene er røde og blå.",
-    standardTekst: "Klossene var røde, grønne og blå med gule bokstaver.",
+    kortTekst: "Klossene er blå.",
+    standardTekst: "Klossene var røde, grønne og blå.",
     langTekst: "Byggeklossene er stablet i høyden og er røde, grønne og blå med gule bokstaver.",
     src: "bilder/klosser.png"
   },
@@ -332,7 +332,7 @@ window.SVG_BANK = {
   rakett: {
     navn: "Rakett",
     kortTekst: "Raketten er rød.",
-    standardTekst: "Raketten er hvit og rød<br>med blått vindu.",
+    standardTekst: "Raketten er hvit og rød.",
     langTekst: "Den raske romraketten er hvit med rød tupp og et lite, blått vindu.",
     src: "bilder/rakett.png"
   },
@@ -430,7 +430,7 @@ window.SVG_BANK = {
   sofa: {
     navn: "Sofa",
     kortTekst: "Sofaen er rød.",
-    standardTekst: "Sofaen er myk.<br>Sofaen er rød.<br>Putene er blå.",
+    standardTekst: "Sofaen er rød.<br>Putene er blå.",
     langTekst: "Den store, myke sofaen i stua er rød og har to gode, blå puter.",
     src: "bilder/sofa.png"
   },
@@ -444,8 +444,8 @@ window.SVG_BANK = {
   sommerfugl: {
     navn: "Sommerfugl",
     kortTekst: "Sommerfuglen er gul.",
-    standardTekst: "Sommerfuglen har gule vinger med rosa og lilla prikker.",
-    langTekst: "Den vakre sommerfuglen flyr fra blomst til blomst med gule vinger og rosa og lilla prikker.",
+    standardTekst: "Sommerfuglen har gule vinger med rosa prikker.",
+    langTekst: "Den vakre sommerfuglen har gule vinger og rosa og lilla prikker.",
     src: "bilder/sommerfugl.png"
   },
   teppe: {
@@ -465,7 +465,7 @@ window.SVG_BANK = {
   tre: {
     navn: "Tre",
     kortTekst: "Treet er grønt.",
-    standardTekst: "Treet har brun stamme<br>og grønne blader.",
+    standardTekst: "Treet har brun stamme og grønne blader.",
     langTekst: "Det store treet i skogen har en tykk, brun stamme og mange grønne blader.",
     src: "bilder/tre.png"
   },
