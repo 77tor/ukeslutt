@@ -230,7 +230,7 @@ function loadTestFromDropdown(val) {
     let found = null;
 
     if (type === "folder") {
-      const raw = getFolderTests(gradeSelect.value).find((t) => t.id === id);
+      const raw = getFolderTests(gradeSelect.value || currentTest.grade).find((t) => t.id === id);
       if (raw) {
         found = deepClone(raw);
         found.isFolderTest = true;
@@ -253,12 +253,15 @@ function loadTestFromDropdown(val) {
     renderAll();
   }
 
-  function syncInputsFromState() {
-    weekInput.value = currentTest.uke;
-    titleInput.value = currentTest.tittel;
-    togglePage2.checked = currentTest.showPage2;
-    btnDeleteDb.classList.toggle("hidden", !currentTest.isCustomSaved);
+function syncInputsFromState() {
+  if (gradeSelect && currentTest.grade) {
+    gradeSelect.value = String(currentTest.grade);
   }
+  weekInput.value = currentTest.uke;
+  titleInput.value = currentTest.tittel;
+  togglePage2.checked = currentTest.showPage2;
+  btnDeleteDb.classList.toggle("hidden", !currentTest.isCustomSaved);
+}
 
 
 
@@ -3217,10 +3220,39 @@ function renderAll() {
     });
   }
 
+// Fyll trinn-velgeren automatisk fra window.TRINN_DATA og lytt på trinn-bytte
+  if (gradeSelect && window.TRINN_DATA) {
+    const selectedBefore = gradeSelect.value || currentTest.grade || "2";
+    gradeSelect.innerHTML = "";
+    Object.keys(window.TRINN_DATA)
+      .sort((a, b) => Number(a) - Number(b))
+      .forEach((trinnKey) => {
+        const opt = document.createElement("option");
+        opt.value = String(trinnKey);
+        opt.textContent = window.TRINN_DATA[trinnKey]?.navn || `${trinnKey}. trinn`;
+        gradeSelect.appendChild(opt);
+      });
+    gradeSelect.value = window.TRINN_DATA[selectedBefore] ? selectedBefore : Object.keys(window.TRINN_DATA)[0];
+    currentTest.grade = gradeSelect.value;
+  }
+
+  gradeSelect?.addEventListener("change", (e) => {
+    const newGrade = String(e.target.value);
+    currentTest.grade = newGrade;
+    currentTest.id = null;
+    currentTest.isCustomSaved = false;
+    delete currentTest.isFolderTest;
+
+    populateDatabaseDropdown();
+    renderWelcomeScreen();
+    setSaveButtonsEnabled(false);
+  });
+
   // --- KNAPPER FOR DATABASE, UKE OG UTSKRIFT ---
   dbSelect.addEventListener("change", (e) => loadTestFromDropdown(e.target.value));
 
-  const newTestModal = document.getElementById("new-test-modal");
+const newTestModal = document.getElementById("new-test-modal");
+  const newGradeSelect = document.getElementById("new-grade-select");
   const newWeekInput = document.getElementById("new-week-input");
   const newTitleInput = document.getElementById("new-title-input");
   const confirmNewTestBtn = document.getElementById("btn-confirm-new-test");
@@ -3249,6 +3281,12 @@ function renderAll() {
   });
 
   const openNewTestModal = () => {
+    // Hent alle trinn fra venstremenyen og forhåndsvelg aktivt trinn
+    if (newGradeSelect && gradeSelect) {
+      newGradeSelect.innerHTML = gradeSelect.innerHTML;
+      newGradeSelect.value = String(gradeSelect.value || currentTest.grade || "2");
+    }
+
     // Tøm uke og tittel slik at brukeren må fylle dem inn aktivt
     newWeekInput.value = "";
     newTitleInput.value = "";
@@ -3337,6 +3375,11 @@ function renderAll() {
       return;
     }
 
+    // Bruk trinnet valgt i modalen, og oppdater venstremenyen + currentTest før oppgavene opprettes
+    const selectedGrade = String(newGradeSelect?.value || gradeSelect.value || currentTest.grade || "2");
+    if (gradeSelect) gradeSelect.value = selectedGrade;
+    currentTest.grade = selectedGrade;
+
     const norskTypes = [0, 1, 2].map((i) => document.getElementById(`new-norsk-${i}`).value || "none");
     const mathTypes = [0, 1, 2].map((i) => document.getElementById(`new-math-${i}`).value || "none");
 
@@ -3346,7 +3389,7 @@ function renderAll() {
     currentTest = {
       id: newId,
       isCustomSaved: true,
-      grade: String(gradeSelect.value || currentTest.grade || "2"),
+      grade: selectedGrade,
       uke,
       tittel,
       slots: norskTypes.map((type) => createDefaultSlotData(type)),
@@ -3376,7 +3419,7 @@ function renderAll() {
     syncInputsFromState();
     renderAll();
 
-    alert(`Prøven «${tittel}» er opprettet og lagret i databasen.\n\nHusk å klikke på «💾 Lagre» dersom du gjør endringer i prøven etterpå!`);
+    alert(`Prøven «${tittel}» er opprettet og lagret på ${selectedGrade}. trinn i databasen.\n\nHusk å klikke på «💾 Lagre» dersom du gjør endringer i prøven etterpå!`);
   });
 
 // --- GRØNN TOAST-BEKREFTELSE VED LAGRING ---
@@ -3481,9 +3524,13 @@ function renderAll() {
     showSaveToast(`✓ Lagret ny prøve: «${tittel}»`);
   });
 
-  document.getElementById("btn-export-js")?.addEventListener("click", () => {
-    if (!sheetContainer.querySelector(".a4-page")) return;
+// --- EKSPORT MODAL (.js-fil: nedlasting eller e-post til Tor Skarprud) ---
+  const exportModal = document.getElementById("export-modal");
+  const exportFilenamePreview = document.getElementById("export-filename-preview");
+  const exportPathPreview = document.getElementById("export-path-preview");
+  const EXPORT_RECIPIENT_EMAIL = "tor.skarprud@kristiansand.kommune.no";
 
+  const buildCurrentJsExport = () => {
     const grade = String(gradeSelect.value || currentTest.grade || "2");
     const uke = (weekInput.value || "50").toString().trim();
     const tittel = titleInput.value.trim() || `Uke ${uke}`;
@@ -3499,22 +3546,79 @@ function renderAll() {
     exportObj.uke = uke;
     exportObj.tittel = tittel;
 
+    const filename = `${grade}_uke_${uke}.js`;
+    const folderPath = `test/${grade}${semester}/${filename}`;
+
     const jsContent =
       `// Prøve for ${grade}. trinn (${semester === "H" ? "Høst" : "Vår"}) – Uke ${uke}\n` +
-      `// Lagres i: test/${grade}${semester}/${grade}_uke_${uke}.js\n` +
+      `// Lagres i: ${folderPath}\n` +
       "window.TEST_DATABASE = window.TEST_DATABASE || [];\n" +
       "window.TEST_DATABASE.push(" +
       JSON.stringify(exportObj, null, 2) +
       ");\n";
 
+    return { grade, uke, tittel, semester, filename, folderPath, jsContent };
+  };
+
+  const openExportModal = () => {
+    if (!sheetContainer.querySelector(".a4-page")) return;
+    const data = buildCurrentJsExport();
+    if (exportFilenamePreview) exportFilenamePreview.textContent = data.filename;
+    if (exportPathPreview) exportPathPreview.textContent = data.folderPath;
+    exportModal?.classList.remove("hidden");
+  };
+
+  const closeExportModal = () => exportModal?.classList.add("hidden");
+
+  document.getElementById("btn-export-js")?.addEventListener("click", openExportModal);
+  document.getElementById("btn-close-export-modal")?.addEventListener("click", closeExportModal);
+  document.getElementById("btn-cancel-export-modal")?.addEventListener("click", closeExportModal);
+  exportModal?.addEventListener("click", (e) => {
+    if (e.target === exportModal) closeExportModal();
+  });
+
+  // Knapp 1: Last ned .js-fil
+  document.getElementById("btn-export-download")?.addEventListener("click", () => {
+    const { filename, jsContent } = buildCurrentJsExport();
     const blob = new Blob([jsContent], { type: "application/javascript;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${grade}_uke_${uke}.js`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+    showSaveToast(`✓ Lastet ned ${filename}`);
+    closeExportModal();
   });
+
+  // Knapp 2: Kopier koden til utklippstavlen
+  document.getElementById("btn-export-copy")?.addEventListener("click", async () => {
+    const { filename, jsContent } = buildCurrentJsExport();
+    try {
+      await navigator.clipboard.writeText(jsContent);
+      showSaveToast(`✓ Kopierte koden for ${filename}`);
+    } catch {
+      alert("Kunne ikke kopiere automatisk. Prøv å laste ned filen i stedet.");
+    }
+  });
+
+  // Knapp 3: Send prøven til Tor Skarprud
+  document.getElementById("btn-export-send-email")?.addEventListener("click", () => {
+    const { grade, uke, tittel, filename, folderPath, jsContent } = buildCurrentJsExport();
+    const subject = encodeURIComponent(`Ukeslutt prøve: ${grade}. trinn – ${tittel} (${filename})`);
+    const bodyText =
+      `Hei Tor!\n\n` +
+      `Her er prøvefilen for ${grade}. trinn, uke ${uke} («${tittel}»).\n\n` +
+      `Filnavn: ${filename}\n` +
+      `Legges i mappe: ${folderPath}\n` +
+      `Husk også å legge inn <script src="${folderPath}"></script> i index.html.\n\n` +
+      `--- INNHOLD TIL ${filename} ---\n\n` +
+      jsContent;
+
+    window.location.href = `mailto:${EXPORT_RECIPIENT_EMAIL}?subject=${subject}&body=${encodeURIComponent(bodyText)}`;
+    closeExportModal();
+  });
+
 
   btnDeleteDb.addEventListener("click", () => {
     if (!currentTest.isCustomSaved || !currentTest.id) return;

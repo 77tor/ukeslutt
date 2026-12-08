@@ -26,7 +26,9 @@
         <div class="accordion-body">
           <label for="grade-select">Trinn:</label>
           <select id="grade-select">
+            <option value="1">1. trinn</option>
             <option value="2" selected>2. trinn</option>
+            <option value="3">3. trinn</option>
           </select>
 
           <label for="db-select">Åpne prøve (Database / Maler):</label>
@@ -37,7 +39,7 @@
             <button type="button" id="btn-save-direct" class="btn btn-primary">💾 Lagre</button>
             <button type="button" id="btn-open-save-modal" class="btn btn-indigo">📑 Lagre som</button>
           </div>
-          <button type="button" id="btn-export-js" class="btn btn-secondary btn-compact" style="width: 100%; margin-top: 6px;">📦 Eksporter .js-fil</button>
+          <button type="button" id="btn-export-js" class="btn btn-secondary btn-compact" style="width: 100%; margin-top: 6px;">📦 Last ned / Send til Tor</button>
           <button type="button" id="btn-delete-db" class="btn btn-danger btn-compact hidden" style="width: 100%; margin-top: 6px;">🗑️ Slett lagret prøve</button>
         </div>
       </div>
@@ -200,7 +202,11 @@
       </div>
 
       <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 18px; max-height: 75vh; overflow-y: auto;">
-        <div style="display: grid; grid-template-columns: 100px 1fr; gap: 14px;">
+        <div style="display: grid; grid-template-columns: 125px 95px 1fr; gap: 14px;">
+          <div>
+            <label for="new-grade-select" style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.92rem;">Trinn: <span style="color:#dc2626;">*</span></label>
+            <select id="new-grade-select" style="width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; background: #fff;"></select>
+          </div>
           <div>
             <label for="new-week-input" style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.92rem;">Uke: <span style="color:#dc2626;">*</span></label>
             <input type="text" id="new-week-input" placeholder="F.eks. 39" style="width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem;" />
@@ -246,6 +252,46 @@
       </div>
     </div>
   </div>
+
+<!-- MODAL FOR EKSPORT AV .JS-FIL -->
+  <div id="export-modal" class="modal-backdrop hidden no-print">
+    <div class="modal-content" style="max-width: 520px; width: 92%; overflow: hidden;">
+      <div class="modal-header" style="padding: 18px 24px;">
+        <h2 style="margin: 0; font-size: 1.2rem;">📦 Eksporter .js-fil</h2>
+        <button type="button" id="btn-close-export-modal" class="btn-close" aria-label="Lukk">&times;</button>
+      </div>
+
+      <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 16px;">
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; font-size: 0.9rem; color: #334155;">
+          <div><strong>Filnavn:</strong> <span id="export-filename-preview"></span></div>
+          <div style="margin-top: 4px;"><strong>Målbane i prosjektet:</strong> <code id="export-path-preview" style="background: #e2e8f0; padding: 2px 6px; border-radius: 4px;"></code></div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <label style="font-weight: 600; font-size: 0.92rem;">Alternativ 1: Last ned til datamaskinen</label>
+          <div style="display: flex; gap: 10px;">
+            <button type="button" id="btn-export-download" class="btn btn-primary" style="flex: 1;">⬇️ Last ned .js-fil</button>
+            <button type="button" id="btn-export-copy" class="btn btn-secondary">📋 Kopier kode</button>
+          </div>
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 2px 0;" />
+
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <label style="font-weight: 600; font-size: 0.92rem;">Alternativ 2: Send til arkivet</label>
+          <button type="button" id="btn-export-send-email" class="btn btn-success" style="width: 100%; justify-content: center;">✉️ Send prøven til Tor Skarprud</button>
+          <p style="font-size: 0.82rem; color: #64748b; margin: 0;">
+            Åpner e-postprogrammet ditt ferdig utfylt til Tor Skarprud med filnavn, mappeplassering og koden.
+          </p>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="padding: 14px 24px 20px; display: flex; justify-content: flex-end;">
+        <button type="button" id="btn-cancel-export-modal" class="btn btn-secondary">Lukk</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Last inn bildebibliotek og trinn-filer først, deretter hovedapplikasjonen -->
 
   <script src="test/2H/2_uke_41.js"></script>
@@ -261,7 +307,9 @@
 
 <script src="svg-bank.js"></script>
 <script src="ordkjede.js"></script>
+<script src="trinn1.js"></script>
 <script src="trinn2.js"></script>
+<script src="trinn3.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
