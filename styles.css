@@ -90,6 +90,10 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .a4-page { --font-scale: 1.48; width: 210mm; min-height: 297mm; background: white; padding: 8mm 17mm 8.5mm 17mm; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); display: flex; flex-direction: column; justify-content: space-between; font-family: "Trykkskrift", "Segoe UI", sans-serif; color: #000; }
 [contenteditable="true"] { outline: none; border-radius: 3px; transition: background 0.15s; }
 [contenteditable="true"]:hover, [contenteditable="true"]:focus { background-color: #fef9c3; box-shadow: 0 0 0 2px #fde047; }
+.editable-num { display: inline-block; min-width: 1.1em; text-align: center; cursor: text; }
+@media print {
+  .editable-num { background: transparent !important; box-shadow: none !important; }
+}
 
 /* Font-valg & Skriftstørrelse for A4-arket */
 .a4-page.font-trykkskrift { font-family: "Trykkskrift", "Segoe UI", sans-serif; }
@@ -357,6 +361,14 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .sheet-section.task-size-medium .number-cloud-box .cloud-scatter-item { font-size: 1.5rem; }
 .sheet-section.task-size-large .number-cloud-box .cloud-scatter-item { font-size: 1.8rem; }
 .sheet-section.task-size-xlarge .number-cloud-box .cloud-scatter-item { font-size: 2.1rem; }
+
+/* Tiere og enere med 2 eller 3 kolonner (én per oppgavetype) */
+.place-value-cols { display: grid; gap: 14px 18px; align-items: start; }
+.place-value-cols.cols-2 { grid-template-columns: 1fr 1fr; }
+.place-value-cols.cols-3 { grid-template-columns: 1fr 1fr 1fr; gap: 14px 12px; }
+.place-value-col { display: flex; flex-direction: column; gap: 12px; }
+.place-value-cols .math-item { font-size: calc(1.35rem * var(--font-scale)); white-space: nowrap; }
+.place-value-cols.cols-3 .blank-box { min-width: 44px; }
 
 /* Knapperad med 3 knapper + grønn Ny prøve-knapp */
 .btn-row-3 {

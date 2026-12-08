@@ -286,9 +286,18 @@ function prepareVocabItem(rawItem) {
     return item;
   }
 
+// Hjelpefunksjon for å hente tekst til en figur basert på valgt vanskelighetsgrad
+  function getLesForstaText(key, difficulty = "medium") {
+    const entry = window.SVG_BANK?.[key];
+    if (!entry) return "";
+    if (difficulty === "easy") return entry.kortTekst || entry.standardTekst || "";
+    if (difficulty === "hard") return entry.langTekst || entry.standardTekst || "";
+    return entry.standardTekst || "";
+  }
+
   // --- OPPRETT STANDARDDATA FOR EN OPPGAVETYPE ---
   function createDefaultSlotData(type) {
-if (type === "none") {
+    if (type === "none") {
       return { type: "none" };
     }
     const data = getGradeData();
@@ -315,14 +324,15 @@ if (type === "none") {
     }
 
     if (type === "les_forsta") {
-      const count = 3;
+      const difficulty = "medium";
       const keys = shuffle(data.lesFigurKeys || Object.keys(window.SVG_BANK)).slice(0, 3);
       return {
         type: "les_forsta",
+        difficulty,
         items: keys.map((key) => ({
           type: "svg",
           key,
-          tekst: window.SVG_BANK[key].standardTekst
+          tekst: getLesForstaText(key, difficulty)
         }))
       };
     }
@@ -346,7 +356,7 @@ if (type === "none") {
       };
     }
 
-if (type === "forsta_ord") {
+    if (type === "forsta_ord") {
       const picked = shuffle(data.ordforstaelseBank).slice(0, 4);
       return {
         type: "forsta_ord",
@@ -357,7 +367,7 @@ if (type === "forsta_ord") {
     }
   }
 
-let openNorskSlotIdx = 0;
+  let openNorskSlotIdx = 0;
   let openMathSlotIdx = 0;
 
   function setupSlotAccordions() {
@@ -393,7 +403,7 @@ let openNorskSlotIdx = 0;
     });
   }
 
-function updateSlotAccordionStates(prefix, openIdx) {
+  function updateSlotAccordionStates(prefix, openIdx) {
     for (let idx = 0; idx < 3; idx++) {
       const typeSelect = document.getElementById(`${prefix}-type-${idx}`);
       const controlsDiv = document.getElementById(`${prefix}-controls-${idx}`);
@@ -411,8 +421,7 @@ function updateSlotAccordionStates(prefix, openIdx) {
     }
   }
 
-
-// --- VENSTREMENY: BYGG KONTROLLER FOR DE 3 OPPGAVEPLASSENE ---
+  // --- VENSTREMENY: BYGG KONTROLLER FOR DE 3 OPPGAVEPLASSENE ---
   function renderSidebarSlots() {
     currentTest.slots.forEach((slot, idx) => {
       const typeSelect = document.getElementById(`slot-type-${idx}`);
@@ -481,12 +490,21 @@ function updateSlotAccordionStates(prefix, openIdx) {
         `;
       } else if (slot.type === "les_forsta") {
         const lesCount = slot.items?.length === 6 ? 6 : 3;
+        const difficulty = slot.difficulty || "medium";
         controlsDiv.innerHTML = `
           <div class="inline-control">
             <label>Antall bilder:</label>
             <select data-les-count="${idx}">
               <option value="3" ${lesCount === 3 ? "selected" : ""}>3 bilder (1 rad)</option>
               <option value="6" ${lesCount === 6 ? "selected" : ""}>6 bilder (2 rader)</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Tekstnivå:</label>
+            <select data-les-difficulty="${idx}">
+              <option value="easy" ${difficulty === "easy" ? "selected" : ""}>Kort (Enkel)</option>
+              <option value="medium" ${difficulty === "medium" ? "selected" : ""}>Middels (Standard)</option>
+              <option value="hard" ${difficulty === "hard" ? "selected" : ""}>Lang (Vanskelig)</option>
             </select>
           </div>
           ${sizeControls}
@@ -527,6 +545,7 @@ function updateSlotAccordionStates(prefix, openIdx) {
       if (lesCountSel) {
         lesCountSel.addEventListener("change", (e) => {
           const newCount = Number(e.target.value);
+          const diff = slot.difficulty || "medium";
           slot.count = newCount;
           if (newCount === 6 && slot.items.length < 6) {
             const usedKeys = new Set(slot.items.map((it) => it.key));
@@ -536,12 +555,27 @@ function updateSlotAccordionStates(prefix, openIdx) {
               slot.items.push({
                 type: "svg",
                 key,
-                tekst: window.SVG_BANK[key]?.standardTekst || ""
+                tekst: getLesForstaText(key, diff)
               });
             });
           } else if (newCount === 3 && slot.items.length > 3) {
             slot.items = slot.items.slice(0, 3);
           }
+          renderSheet();
+        });
+      }
+
+      // Velger for tekstnivå (Kort / Middels / Lang) i Les og forstå
+      const lesDiffSel = controlsDiv.querySelector(`[data-les-difficulty="${idx}"]`);
+      if (lesDiffSel) {
+        lesDiffSel.addEventListener("change", (e) => {
+          const newDiff = e.target.value;
+          slot.difficulty = newDiff;
+          slot.items.forEach((item) => {
+            if (item.type === "svg" && item.key && window.SVG_BANK[item.key]) {
+              item.tekst = getLesForstaText(item.key, newDiff);
+            }
+          });
           renderSheet();
         });
       }
@@ -592,8 +626,8 @@ function updateSlotAccordionStates(prefix, openIdx) {
     }
 
     const min = Number(e.target.min) || 3;
-const max = Number(e.target.max) || 10;
-const val = Math.min(Math.max(Number(e.target.value) || min, min), max);
+    const max = Number(e.target.max) || 10;
+    const val = Math.min(Math.max(Number(e.target.value) || min, min), max);
 
     if (action === "oveord-count") {
       slot.count = val;
@@ -623,15 +657,15 @@ const val = Math.min(Math.max(Number(e.target.value) || min, min), max);
       slot.questions = slot.questions.slice(0, val);
       slot.questionCount = val;
       renderSheet();
-} else if (action === "vocab-count") {
-  const bank = getGradeData().ordforstaelseBank;
-  while (slot.items.length < val) {
-    slot.items.push(prepareVocabItem(bank[slot.items.length % bank.length]));
-  }
-  slot.items = slot.items.slice(0, val);
-  slot.count = val;
-  renderSheet();
-}
+    } else if (action === "vocab-count") {
+      const bank = getGradeData().ordforstaelseBank;
+      while (slot.items.length < val) {
+        slot.items.push(prepareVocabItem(bank[slot.items.length % bank.length]));
+      }
+      slot.items = slot.items.slice(0, val);
+      slot.count = val;
+      renderSheet();
+    }
   });
 
   document.querySelector(".sidebar").addEventListener("click", (e) => {
@@ -649,8 +683,10 @@ const val = Math.min(Math.max(Number(e.target.value) || min, min), max);
     } else if (action === "open-svg-modal") {
       openSvgModal(idx, 0);
     } else if (action === "regen-les-forsta") {
-      const keys = shuffle(getGradeData().lesFigurKeys || Object.keys(window.SVG_BANK)).slice(0, 3);
-      slot.items = keys.map((key) => ({ type: "svg", key, tekst: window.SVG_BANK[key].standardTekst }));
+      const count = slot.items?.length === 6 ? 6 : 3;
+      const diff = slot.difficulty || "medium";
+      const keys = shuffle(getGradeData().lesFigurKeys || Object.keys(window.SVG_BANK)).slice(0, count);
+      slot.items = keys.map((key) => ({ type: "svg", key, tekst: getLesForstaText(key, diff) }));
       renderSheet();
     } else if (action === "regen-cloze") {
       slot.rawText = shuffle(getGradeData().luketekster)[0];
@@ -660,13 +696,13 @@ const val = Math.min(Math.max(Number(e.target.value) || min, min), max);
       slot.passage = sample.tekst;
       slot.questions = sample.sporsmal.slice(0, slot.questionCount);
       renderSheet();
-} else if (action === "regen-vocab") {
-  slot.items = shuffle(getGradeData().ordforstaelseBank).slice(0, slot.count).map(prepareVocabItem);
-  renderSheet();
-}
+    } else if (action === "regen-vocab") {
+      slot.items = shuffle(getGradeData().ordforstaelseBank).slice(0, slot.count).map(prepareVocabItem);
+      renderSheet();
+    }
   });
 
-// --- MODAL FOR LES OG FORSTÅ (FIGURER + OPPLASTING AV EGET BILDE) ---
+  // --- MODAL FOR LES OG FORSTÅ (FIGURER + OPPLASTING AV EGET BILDE) ---
   let modalBackupItems = null;
 
   function renderModalSlots() {
@@ -719,7 +755,7 @@ const val = Math.min(Math.max(Number(e.target.value) || min, min), max);
           slot.items[activeModalTarget.cardIndex] = {
             type: "svg",
             key,
-            tekst: item.standardTekst
+            tekst: getLesForstaText(key, slot.difficulty || "medium")
           };
           renderSheet();
 
@@ -891,19 +927,57 @@ const val = Math.min(Math.max(Number(e.target.value) || min, min), max);
     const maxNum = existingSlot?.maxNum !== undefined ? Number(existingSlot.maxNum) : defaultMax;
     const regroupping = existingSlot?.regroupping !== undefined ? Boolean(existingSlot.regroupping) : defaultCarry;
 
-    if (type === "place_value") {
+if (type === "place_value") {
       const count = existingSlot?.count || 8;
       const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 10;
       const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Number(existingSlot.maxNum)) : 99;
-      const kept = prevItems.filter((it) => it.total >= minVal && it.total <= maxVal).slice(0, count);
-      const needed = count - kept.length;
-      const extra = Array.from({ length: needed }, (_, i) => {
-        const total = randInt(minVal, maxVal);
-        const ones = total % 10;
-        const tens = total - ones;
-        return { total, tens, ones, hideTens: (kept.length + i) % 2 === 0 };
+
+      // Hvilke av de 3 oppgavetypene som er aktive ("tens" = mangler tiere, "ones" = mangler enere, "both" = mangler begge)
+      const defaultModes = ["tens", "ones"];
+      let pvModes = Array.isArray(existingSlot?.pvModes) && existingSlot.pvModes.length > 0
+        ? existingSlot.pvModes.filter((m) => ["tens", "ones", "both"].includes(m))
+        : defaultModes;
+      if (!pvModes.length) pvModes = ["tens"];
+
+      const getMode = (it) => it.mode || (it.hideTens ? "tens" : "ones");
+
+      // Behold gyldige eksisterende oppgaver gruppert per aktiv mode
+      const keptByMode = {};
+      pvModes.forEach((m) => { keptByMode[m] = []; });
+      prevItems.forEach((it) => {
+        if (it.total >= minVal && it.total <= maxVal) {
+          const m = getMode(it);
+          if (keptByMode[m]) keptByMode[m].push({ ...it, mode: m });
+        }
       });
-      return { type: "place_value", count, minNum: minVal, maxNum: maxVal, items: [...kept, ...extra], fontSize: existingSlot?.fontSize || "medium" };
+
+      // Fordel totalt antall oppgaver jevnt over de valgte kolonnene/typene
+      const basePerCol = Math.floor(count / pvModes.length);
+      const remainder = count % pvModes.length;
+      const finalItems = [];
+
+      pvModes.forEach((m, colIdx) => {
+        const targetCount = basePerCol + (colIdx < remainder ? 1 : 0);
+        const keptForMode = keptByMode[m].slice(0, targetCount);
+        const needed = targetCount - keptForMode.length;
+        const extra = Array.from({ length: needed }, () => {
+          const total = randInt(minVal, maxVal);
+          const ones = total % 10;
+          const tens = total - ones;
+          return { total, tens, ones, mode: m, hideTens: m === "tens" };
+        });
+        finalItems.push(...keptForMode, ...extra);
+      });
+
+      return {
+        type: "place_value",
+        count,
+        minNum: minVal,
+        maxNum: maxVal,
+        pvModes,
+        items: finalItems,
+        fontSize: existingSlot?.fontSize || "medium"
+      };
     }
 
     if (type === "horizontal_add" || type === "horizontal_sub") {
@@ -1094,7 +1168,65 @@ if (type === "even_odd") {
       const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Number(existingSlot.maxNum)) : 98;
       const kept = prevItems.filter((n) => n >= minVal && n <= maxVal).slice(0, count);
       const needed = count - kept.length;
-      const extra = Array.from({ length: needed }, () => randInt(minVal, maxVal));
+
+      // Bygg tierpotens-bøtter (0–9, 10–99, 100–999, 1000–9999, ...) innenfor [minVal, maxVal]
+      const buildBuckets = (lo, hi) => {
+        const buckets = [];
+        let start = 0;
+        let end = 9;
+        while (start <= hi) {
+          const bMin = Math.max(lo, start);
+          const bMax = Math.min(hi, end);
+          if (bMin <= bMax) {
+            buckets.push([bMin, bMax]);
+          }
+          start = end + 1;
+          end = end * 10 + 9;
+        }
+        return buckets.length ? buckets : [[lo, hi]];
+      };
+
+      const generateBucketedNumbers = (n, lo, hi, existing) => {
+        if (n <= 0) return [];
+        const buckets = buildBuckets(lo, hi);
+        const basePerBucket = Math.floor(n / buckets.length);
+        let remainder = n % buckets.length;
+
+        // Gi evt. restplasser til tilfeldige bøtter (f.eks. 10 tall over 4 bøtter => 2, 2, 3, 3)
+        const bucketIndices = buckets.map((_, idx) => idx);
+        for (let i = bucketIndices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [bucketIndices[i], bucketIndices[j]] = [bucketIndices[j], bucketIndices[i]];
+        }
+        const extraSet = new Set(bucketIndices.slice(0, remainder));
+
+        const used = new Set(existing);
+        const generated = [];
+
+        buckets.forEach(([bMin, bMax], idx) => {
+          const quota = basePerBucket + (extraSet.has(idx) ? 1 : 0);
+          const bucketSize = bMax - bMin + 1;
+          for (let k = 0; k < quota; k++) {
+            let num = randInt(bMin, bMax);
+            let safety = 0;
+            while (bucketSize > quota && used.has(num) && safety < 40) {
+              num = randInt(bMin, bMax);
+              safety++;
+            }
+            used.add(num);
+            generated.push(num);
+          }
+        });
+
+        // Stokk rekkefølgen slik at tallene ikke står sortert fra minst til størst
+        for (let i = generated.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [generated[i], generated[j]] = [generated[j], generated[i]];
+        }
+        return generated;
+      };
+
+      const extra = generateBucketedNumbers(needed, minVal, maxVal, kept);
       const items = [...kept, ...extra];
 
       const generateCloudPositions = (n) => {
@@ -1214,6 +1346,28 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
             </select>
           </div>
         `;
+} else if (slot.type === "place_value") {
+        const pvModes = Array.isArray(slot.pvModes) && slot.pvModes.length > 0 ? slot.pvModes : ["tens", "ones"];
+        extraControls = `
+          <div style="width:100%; display:flex; flex-direction:column; gap:4px; margin-top:2px;">
+            <label style="font-size:0.8rem; color:#cbd5e1;">Oppgavetyper (velg 1–3):</label>
+            <div style="display:flex; flex-wrap:wrap; gap:6px 12px;">
+              <label class="checkbox-row" style="font-size:0.8rem; font-weight:500;">
+                <input type="checkbox" data-maction="pv-mode" data-pvmode="tens" data-mslot="${idx}" ${pvModes.includes("tens") ? "checked" : ""} />
+                Mangler tiere
+              </label>
+              <label class="checkbox-row" style="font-size:0.8rem; font-weight:500;">
+                <input type="checkbox" data-maction="pv-mode" data-pvmode="ones" data-mslot="${idx}" ${pvModes.includes("ones") ? "checked" : ""} />
+                Mangler enere
+              </label>
+              <label class="checkbox-row" style="font-size:0.8rem; font-weight:500;">
+                <input type="checkbox" data-maction="pv-mode" data-pvmode="both" data-mslot="${idx}" ${pvModes.includes("both") ? "checked" : ""} />
+                Mangler begge
+              </label>
+            </div>
+          </div>
+        `;
+
 } else if (slot.type === "even_odd") {
         extraControls = `
           <div class="inline-control">
@@ -1354,6 +1508,27 @@ if (maction === "math-slot-size") {
       renderSheet();
       return;
     }
+
+if (maction === "pv-mode") {
+      const mode = e.target.dataset.pvmode;
+      const order = ["tens", "ones", "both"];
+      const current = Array.isArray(slot.pvModes) && slot.pvModes.length > 0 ? [...slot.pvModes] : ["tens", "ones"];
+      let next;
+      if (e.target.checked) {
+        next = order.filter((m) => current.includes(m) || m === mode);
+      } else {
+        next = current.filter((m) => m !== mode);
+        if (next.length === 0) {
+          e.target.checked = true; // Minst én oppgavetype må være valgt
+          return;
+        }
+      }
+      slot.pvModes = next;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
 
 if (maction === "seq-cells") {
       slot.cellCount = Math.min(8, Math.max(4, Number(e.target.value) || 5));
@@ -1617,18 +1792,52 @@ if (slot.type === "forsta_ord") {
     const activeSize = slot.fontSize && slot.fontSize !== "inherit" ? slot.fontSize : currentTest.mathFontSize || "medium";
     const taskSizeClass = ` task-size-${activeSize}`;
 
+    const edNum = (val, attrs = "") =>
+      `<span class="editable-num" contenteditable="true" inputmode="numeric" ${attrs}>${val}</span>`;
+
     if (slot.type === "place_value") {
+      const renderPvItem = (item, itemIdx) => {
+        const mode = item.mode || (item.hideTens ? "tens" : "ones");
+        const totalHTML = edNum(item.total, `data-pv-idx="${itemIdx}" data-pv-part="total"`);
+        if (mode === "both") {
+          return `<div class="math-item">${totalHTML} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? item.tens : ""}</span> + <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? item.ones : ""}</span></div>`;
+        }
+        if (mode === "tens") {
+          const onesHTML = edNum(item.ones, `data-pv-idx="${itemIdx}" data-pv-part="ones"`);
+          return `<div class="math-item">${totalHTML} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? item.tens : ""}</span> + ${onesHTML}</div>`;
+        }
+        const tensHTML = edNum(item.tens, `data-pv-idx="${itemIdx}" data-pv-part="tens"`);
+        return `<div class="math-item">${totalHTML} = ${tensHTML} + <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? item.ones : ""}</span></div>`;
+      };
+
+      const indexedItems = slot.items.map((item, idx) => ({ item, idx }));
+      const activeModes = Array.isArray(slot.pvModes) && slot.pvModes.length > 0
+        ? slot.pvModes
+        : Array.from(new Set(slot.items.map((it) => it.mode || (it.hideTens ? "tens" : "ones"))));
+
+      if (activeModes.length <= 1) {
+        return `
+          <div class="sheet-section${taskSizeClass}">
+            <div class="section-title" contenteditable="true">Tiere og enere.</div>
+            <div class="math-grid-2col">
+              ${indexedItems.map(({ item, idx }) => renderPvItem(item, idx)).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      const columnsHTML = activeModes
+        .map((m) => {
+          const colItems = indexedItems.filter(({ item }) => (item.mode || (item.hideTens ? "tens" : "ones")) === m);
+          return `<div class="place-value-col">${colItems.map(({ item, idx }) => renderPvItem(item, idx)).join("")}</div>`;
+        })
+        .join("");
+
       return `
         <div class="sheet-section${taskSizeClass}">
           <div class="section-title" contenteditable="true">Tiere og enere.</div>
-          <div class="math-grid-2col">
-            ${slot.items
-              .map((item) =>
-                item.hideTens
-                  ? `<div class="math-item" contenteditable="true">${item.total} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? item.tens : ""}</span> + ${item.ones}</div>`
-                  : `<div class="math-item" contenteditable="true">${item.total} = ${item.tens} + <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? item.ones : ""}</span></div>`
-              )
-              .join("")}
+          <div class="place-value-cols cols-${activeModes.length}">
+            ${columnsHTML}
           </div>
         </div>
       `;
@@ -1641,10 +1850,14 @@ if (slot.type === "forsta_ord") {
           <div class="section-title" contenteditable="true">${heading}</div>
           <div class="math-grid-2col">
             ${slot.items
-              .map((eq) => {
-                const match = eq.match(/(\d+)\s*([+-])\s*(\d+)/);
-                const ans = match ? (match[2] === "+" ? Number(match[1]) + Number(match[3]) : Number(match[1]) - Number(match[3])) : "";
-                return `<div class="math-item" contenteditable="true">${eq} <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? ans : ""}</span></div>`;
+              .map((eq, idx) => {
+                const match = String(eq).match(/(\d+)\s*([+-])\s*(\d+)/);
+                if (!match) return `<div class="math-item">${eq}</div>`;
+                const a = Number(match[1]);
+                const op = match[2];
+                const b = Number(match[3]);
+                const ans = op === "+" ? a + b : a - b;
+                return `<div class="math-item" data-horiz-idx="${idx}">${edNum(a, 'data-hpart="a"')} ${op} ${edNum(b, 'data-hpart="b"')} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? ans : ""}</span></div>`;
               })
               .join("")}
           </div>
@@ -1724,11 +1937,11 @@ if (slot.type === "forsta_ord") {
                 return `
                   <div class="vertical-problem">
                     <div class="v-row v-top-row">
-                      <div class="v-digits v-num-edit" contenteditable="true" data-vpart="a">${renderDigitsWithHints(p.a, hints, crossed)}</div>
+                      <div class="v-digits v-num-edit editable-num" contenteditable="true" inputmode="numeric" data-vpart="a">${renderDigitsWithHints(p.a, hints, crossed)}</div>
                     </div>
                     <div class="bottom-row">
                       <span class="v-op">${p.op}</span>
-                      <div class="v-digits v-num-edit" contenteditable="true" data-vpart="b">${renderDigitsWithHints(p.b)}</div>
+                      <div class="v-digits v-num-edit editable-num" contenteditable="true" inputmode="numeric" data-vpart="b">${renderDigitsWithHints(p.b)}</div>
                     </div>
                     <div class="answer-space ${showAnswers ? "vertical-answer" : ""}">
                       ${showAnswers ? renderAnswerDigits(ans) : ""}
@@ -1748,14 +1961,14 @@ if (slot.type === "forsta_ord") {
           <div class="section-title" contenteditable="true">Skriv nabotallene.</div>
           <div class="neighbors-grid">
             ${slot.items
-              .map((item) => {
+              .map((item, idx) => {
                 const entry = typeof item === "number" ? { nums: [item - 1, item, item + 1], givenIndex: 1 } : item;
                 const boxes = entry.nums
                   .map((num, bIdx) => {
                     if (bIdx === entry.givenIndex) {
-                      return `<span class="neighbor-box given" contenteditable="true">${num}</span>`;
+                      return `<span class="neighbor-box given editable-num" contenteditable="true" inputmode="numeric" data-nb-idx="${idx}" data-nb-pos="${bIdx}">${num}</span>`;
                     }
-                    return `<span class="neighbor-box ${showAnswers ? "answer-filled" : ""}" contenteditable="true">${showAnswers ? num : ""}</span>`;
+                    return `<span class="neighbor-box ${showAnswers ? "answer-filled" : ""}">${showAnswers ? num : ""}</span>`;
                   })
                   .join("");
                 return `<div class="neighbor-group">${boxes}</div>`;
@@ -1767,8 +1980,8 @@ if (slot.type === "forsta_ord") {
     }
 
     if (slot.type === "equations") {
-      const renderPart = (val, isBlank) => {
-        if (!isBlank) return val;
+      const renderPart = (val, isBlank, eqIdx, partKey) => {
+        if (!isBlank) return edNum(val, `data-eq-idx="${eqIdx}" data-eq-part="${partKey}"`);
         return `<span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? val : ""}</span>`;
       };
 
@@ -1777,12 +1990,12 @@ if (slot.type === "forsta_ord") {
           <div class="section-title" contenteditable="true">Regn ut.</div>
           <div class="math-grid-2col">
             ${slot.items
-              .map((eq) => {
-                const p0 = renderPart(eq.a, eq.blankPos === 0);
-                const p1 = renderPart(eq.b, eq.blankPos === 1);
-                const p2 = renderPart(eq.c, eq.blankPos === 2);
-                const p3 = renderPart(eq.d, eq.blankPos === 3);
-                return `<div class="math-item" contenteditable="true">${p0} ${eq.leftOp} ${p1} = ${p2} ${eq.rightOp} ${p3}</div>`;
+              .map((eq, idx) => {
+                const p0 = renderPart(eq.a, eq.blankPos === 0, idx, "a");
+                const p1 = renderPart(eq.b, eq.blankPos === 1, idx, "b");
+                const p2 = renderPart(eq.c, eq.blankPos === 2, idx, "c");
+                const p3 = renderPart(eq.d, eq.blankPos === 3, idx, "d");
+                return `<div class="math-item">${p0} ${eq.leftOp} ${p1} = ${p2} ${eq.rightOp} ${p3}</div>`;
               })
               .join("")}
           </div>
@@ -1790,7 +2003,7 @@ if (slot.type === "forsta_ord") {
       `;
     }
 
-    if (slot.type === "sequences") {
+if (slot.type === "sequences") {
       return `
         <div class="sheet-section${taskSizeClass}">
           <div class="section-title" contenteditable="true">Sett inn tall i tallrekkene.</div>
@@ -1801,8 +2014,13 @@ if (slot.type === "forsta_ord") {
               return `<div class="number-sequence">${seq
                 .map((num, idx) => {
                   const isGiven = given.includes(idx);
-                  if (isGiven) return `<div class="seq-cell" contenteditable="true">${num}</div>`;
-                  return `<div class="seq-cell ${showAnswers ? "answer-filled" : ""}" contenteditable="true">${showAnswers ? num : ""}</div>`;
+                  if (isGiven) {
+                    return `<div class="seq-cell editable-num" contenteditable="true" inputmode="numeric">${num}</div>`;
+                  }
+                  if (showAnswers) {
+                    return `<div class="seq-cell answer-filled">${num}</div>`;
+                  }
+                  return `<div class="seq-cell editable-num" contenteditable="true" inputmode="numeric"></div>`;
                 })
                 .join("")}</div>`;
             })
@@ -1836,7 +2054,7 @@ if (slot.type === "forsta_ord") {
             ${slot.items
               .map((ord) => {
                 const val = showAnswers ? parseWord(ord) : "";
-                return `<div class="math-item" contenteditable="true">${ord} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${val}</span></div>`;
+                return `<div class="math-item">${ord} = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${val}</span></div>`;
               })
               .join("")}
           </div>
@@ -1844,7 +2062,7 @@ if (slot.type === "forsta_ord") {
       `;
     }
 
-if (slot.type === "even_odd") {
+    if (slot.type === "even_odd") {
       const wantOdd = slot.target === "odd";
       const label = wantOdd ? "oddetallene" : "partallene";
       const isBox = slot.layout === "box";
@@ -1858,7 +2076,7 @@ if (slot.type === "even_odd") {
               .map((n, i) => {
                 const isMatch = wantOdd ? Number(n) % 2 !== 0 : Number(n) % 2 === 0;
                 const pos = positions[i] || { x: 15 + ((i * 19) % 70), y: 25 + ((i * 23) % 55), rot: 0 };
-                return `<div class="cloud-scatter-item ${showAnswers && isMatch ? "even-odd-match" : ""}" style="left:${pos.x}%; top:${pos.y}%; --rot:${pos.rot}deg;" contenteditable="true">${n}</div>`;
+                return `<div class="cloud-scatter-item editable-num ${showAnswers && isMatch ? "even-odd-match" : ""}" style="left:${pos.x}%; top:${pos.y}%; --rot:${pos.rot}deg;" contenteditable="true" inputmode="numeric" data-eo-idx="${i}">${n}</div>`;
               })
               .join("")}</div>
           </div>
@@ -1869,9 +2087,9 @@ if (slot.type === "even_odd") {
         <div class="sheet-section${taskSizeClass}">
           <div class="section-title" contenteditable="true">Sett ring rundt alle ${label}.</div>
           <div class="number-cloud">${slot.items
-            .map((n) => {
+            .map((n, i) => {
               const isMatch = wantOdd ? Number(n) % 2 !== 0 : Number(n) % 2 === 0;
-              return `<div class="${showAnswers && isMatch ? "even-odd-match" : ""}" contenteditable="true">${n}</div>`;
+              return `<div class="editable-num ${showAnswers && isMatch ? "even-odd-match" : ""}" contenteditable="true" inputmode="numeric" data-eo-idx="${i}">${n}</div>`;
             })
             .join("")}</div>
         </div>
@@ -2316,23 +2534,29 @@ function renderFooterHTML(footerStyle = "standard") {
       });
     });
 
-    // Klikk på figur/bilde i Les og forstå -> åpne modal
+// Klikk på figur/bilde i Les og forstå -> åpne modal (mousedown fyrer før focusout/renderSheet)
     document.querySelectorAll(".les-visual-trigger").forEach((el) => {
-      el.addEventListener("click", () => {
-        openSvgModal(Number(el.dataset.slot), Number(el.dataset.card));
+      el.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        const slotIdx = Number(el.dataset.slot);
+        const cardIdx = Number(el.dataset.card);
+        if (document.activeElement && document.activeElement !== document.body) {
+          document.activeElement.blur();
+        }
+        openSvgModal(slotIdx, cardIdx);
       });
     });
 
+
 // Lagre direkte tekstredigering tilbake til currentTest (slik at databasen husker endringene!)
     sheetContainer.querySelectorAll("[data-bind]").forEach((el) => {
-      if (el.dataset.bind === "ordkjede-rute") return; // Håndteres egen under
+      if (el.dataset.bind === "ordkjede-rute" || el.dataset.bind === "ordkjede") return; // Håndteres i focusout
 
       el.addEventListener("blur", () => {
         const bind = el.dataset.bind;
         const slot = currentTest.slots[Number(el.dataset.slot)];
         const itemIdx = Number(el.dataset.item);
 
-        if (bind === "ordkjede") slot.items[itemIdx] = el.textContent.trim();
         if (bind === "les-tekst") {
           slot.items[itemIdx].tekst = el.innerHTML;
           renderSheet(); // Kontroller at utvidet tekst fortsatt får plass på 1 side
@@ -2350,22 +2574,6 @@ function renderFooterHTML(footerStyle = "standard") {
         if (bind === "vocab-alt") slot.items[itemIdx].alternativer[Number(el.dataset.alt)] = el.textContent.trim();
       });
     });
-
-    // Smart redigering for Ordkjeder - ruter (viser mellomrom ved klikk, slår sammen og oppdaterer ruter ved blur)
-    sheetContainer.querySelectorAll('[data-bind="ordkjede-rute"]').forEach((el) => {
-      el.addEventListener("focus", () => {
-        el.textContent = el.dataset.spaced || el.textContent;
-      });
-      el.addEventListener("blur", () => {
-        const slot = currentTest.slots[Number(el.dataset.slot)];
-        const itemIdx = Number(el.dataset.item);
-        const words = el.textContent.trim().split(/\s+/).filter(Boolean);
-        if (words.length >= 3 && words.length <= 5) {
-          slot.items[itemIdx] = words;
-        }
-        renderSheet();
-      });
-    });
   }
 
 
@@ -2380,116 +2588,246 @@ function renderFooterHTML(footerStyle = "standard") {
     });
   }
 
-  // Merk hele tallet/innholdet ved ett klikk i tallruter og oppstilt regning
-  sheetContainer.addEventListener("focusin", (e) => {
-    const vEdit = e.target.closest(".v-num-edit");
-    if (vEdit) {
-      vEdit.textContent = vEdit.textContent.replace(/\D/g, "");
-      selectAllElementText(vEdit);
-      return;
-    }
 
-    const numCell = e.target.closest(".seq-cell, .neighbor-box, .blank-box");
-    if (numCell) {
-      selectAllElementText(numCell);
-    }
+// Marker hele teksten automatisk når man klikker på et redigerbart tall/felt (overskriver ved skriving)
+sheetContainer.addEventListener("focusin", (e) => {
+    const el = e.target.closest('[contenteditable="true"]');
+    if (!el) return;
+
+    const bindType = el.dataset.bind;
+    const slotIdx = el.dataset.slot;
+    const itemIdx = el.dataset.item;
+
+    // Vent ett tick slik at eventuell renderSheet() fra forrige felts focusout er ferdig først
+    setTimeout(() => {
+      const activeEl =
+        bindType && slotIdx !== undefined && itemIdx !== undefined
+          ? sheetContainer.querySelector(`[data-bind="${bindType}"][data-slot="${slotIdx}"][data-item="${itemIdx}"]`) || el
+          : el;
+
+      if (!activeEl.isConnected) return;
+
+      if (activeEl.dataset.bind === "ordkjede-rute" && activeEl.dataset.spaced) {
+        activeEl.textContent = activeEl.dataset.spaced;
+      }
+
+      if (document.activeElement !== activeEl) {
+        activeEl.focus({ preventScroll: true });
+      }
+
+      const range = document.createRange();
+      range.selectNodeContents(activeEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }, 0);
   });
 
-  // Tastaturkontroll: kun tall i tallruter/oppstilt, og Enter lagrer/går videre
-  sheetContainer.addEventListener("keydown", (e) => {
-    const vEdit = e.target.closest(".v-num-edit");
-    const seqCell = e.target.closest(".seq-cell");
-    const targetCell = vEdit || seqCell;
-    if (!targetCell) return;
 
+// Enter bekrefter redigering av tall og ordkjeder i stedet for å lage linjeskift
+  sheetContainer.addEventListener("keydown", (e) => {
+    const confirmEl = e.target.closest('.editable-num, [data-bind="ordkjede-rute"], [data-bind="ordkjede"]');
+    if (!confirmEl) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      targetCell.blur();
-      return;
-    }
-
-    const allowedKeys = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab", "Home", "End"];
-    if (allowedKeys.includes(e.key) || e.ctrlKey || e.metaKey) return;
-
-    if (!/^\d$/.test(e.key)) {
-      e.preventDefault();
+      confirmEl.blur();
     }
   });
 
-// Lagre manuelle redigeringer på arket tilbake i datamodellen
+  // Lagre manuelle redigeringer på arket tilbake i datamodellen
   sheetContainer.addEventListener("focusout", (e) => {
     const el = e.target.closest('[contenteditable="true"]');
     if (!el) return;
 
-    // 1. Tallrekker: beregn hele rekken ut fra de rutene som faktisk har synlige tall på arket
-    const seqRow = el.closest(".number-sequence");
-    if (seqRow) {
-      const section = seqRow.closest(".sheet-section");
-      const mathContainer = section?.closest(".math-slots-container");
-      if (mathContainer) {
-        const visibleMathSlots = currentTest.mathSlots.filter((s) => s && s.type !== "none");
-        const slotIdx = Array.from(mathContainer.children).indexOf(section);
-        const slot = visibleMathSlots[slotIdx];
-        const rowIdx = Array.from(section.querySelectorAll(".number-sequence")).indexOf(seqRow);
-
-        if (slot && slot.items[rowIdx]) {
-          const seq = slot.items[rowIdx];
-          const defaultGiven = seq.length >= 7 ? [0, 2, 5] : [0, 2];
-          if (!slot.givenMap) slot.givenMap = {};
-
-          // Les av hvilke ruter som faktisk har synlige tall på arket akkurat nå (når fasit ikke vises)
-          const cells = Array.from(seqRow.children);
-          const visibleIndices = [];
-          cells.forEach((c, idx) => {
-            if (!c.classList.contains("answer-filled") && c.textContent.trim() !== "") {
-              const val = Number(c.textContent.trim());
-              if (!Number.isNaN(val)) {
-                seq[idx] = val;
-                visibleIndices.push(idx);
-              }
-            }
-          });
-
-          // Lagre nøyaktig de rutene som nå har tall på arket
-          slot.givenMap[rowIdx] = visibleIndices.length > 0 ? visibleIndices : defaultGiven;
-
-          // Beregn nytt steg hvis minst 2 ruter har tall
-          if (visibleIndices.length >= 2) {
-            const i1 = visibleIndices[0];
-            const i2 = visibleIndices[1];
-            const diff = (seq[i2] - seq[i1]) / (i2 - i1);
-            if (Number.isInteger(diff) && diff !== 0) {
-              slot.items[rowIdx] = seq.map((_, i) => seq[i1] + diff * (i - i1));
-            }
-          }
+    // 0a. Ordkjeder med ruter: lagre ordene delt på mellomrom og oppdater ruten + fasit
+    if (el.dataset.bind === "ordkjede-rute") {
+      const sIdx = Number(el.dataset.slot);
+      const iIdx = Number(el.dataset.item);
+      const slot = currentTest.slots[sIdx];
+      if (slot && Array.isArray(slot.items)) {
+        const words = el.textContent
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean);
+        if (words.length > 0) {
+          slot.items[iIdx] = words;
+          slot.wordsPerChain = Math.min(5, Math.max(3, words.length));
         }
+        renderSheet();
       }
       return;
     }
 
-    // 2. Oppstilt addisjon/subtraksjon: lagre kun gyldige tall og gjenoppbygg sifferkolonner
+    // 0b. Vanlige ordkjeder (uten ruter): lagre teksten uten linjeskift
+    if (el.dataset.bind === "ordkjede") {
+      const sIdx = Number(el.dataset.slot);
+      const iIdx = Number(el.dataset.item);
+      const slot = currentTest.slots[sIdx];
+      if (slot && Array.isArray(slot.items)) {
+        const clean = el.textContent.trim();
+        if (clean) {
+          slot.items[iIdx] = clean;
+        }
+        renderSheet();
+      }
+      return;
+    }
+
+    const getMathSlotFromEl = (node) => {
+      const section = node.closest(".sheet-section");
+      const mathContainer = section?.closest(".math-slots-container");
+      if (!mathContainer) return null;
+      const visibleMathSlots = currentTest.mathSlots.filter((s) => s && s.type !== "none");
+      const slotIdx = Array.from(mathContainer.children).indexOf(section);
+      return visibleMathSlots[slotIdx] || null;
+    };
+
+    const parseDigits = (node, maxLen = 4) => {
+      const clean = node.textContent.replace(/\D/g, "").slice(0, maxLen);
+      return clean === "" ? null : Number(clean);
+    };
+
+// 1. Tallrekker: beregn hele rekken ut fra de rutene som har synlige tall
+    const seqRow = el.closest(".number-sequence");
+    if (seqRow) {
+      const section = seqRow.closest(".sheet-section");
+      const slot = getMathSlotFromEl(seqRow);
+      const rowIdx = Array.from(section.querySelectorAll(".number-sequence")).indexOf(seqRow);
+
+      if (slot && slot.items[rowIdx]) {
+        const seq = slot.items[rowIdx];
+        const defaultGiven = seq.length >= 7 ? [0, 2, 5] : [0, 2];
+        if (!slot.givenMap) slot.givenMap = {};
+
+        const cells = Array.from(seqRow.children);
+        const visibleIndices = [];
+        cells.forEach((c, idx) => {
+          if (!c.classList.contains("answer-filled") && c.textContent.trim() !== "") {
+            const val = parseDigits(c, 4);
+            if (val !== null) {
+              seq[idx] = val;
+              visibleIndices.push(idx);
+            }
+          }
+        });
+
+        slot.givenMap[rowIdx] = visibleIndices.length > 0 ? visibleIndices : defaultGiven;
+
+        if (visibleIndices.length >= 2) {
+          const i1 = visibleIndices[0];
+          const i2 = visibleIndices[1];
+          const diff = (seq[i2] - seq[i1]) / (i2 - i1);
+          if (Number.isInteger(diff) && diff !== 0) {
+            slot.items[rowIdx] = seq.map((_, i) => seq[i1] + diff * (i - i1));
+          }
+        }
+        renderSheet();
+      }
+      return;
+    }
+
+    // 2. Oppstilt addisjon/subtraksjon
     const vEdit = el.closest(".v-num-edit");
     if (vEdit) {
       const problemEl = vEdit.closest(".vertical-problem");
       const section = problemEl?.closest(".sheet-section");
-      const mathContainer = section?.closest(".math-slots-container");
-      if (mathContainer) {
-        const visibleMathSlots = currentTest.mathSlots.filter((s) => s && s.type !== "none");
-        const slotIdx = Array.from(mathContainer.children).indexOf(section);
-        const slot = visibleMathSlots[slotIdx];
-        const probIdx = Array.from(section.querySelectorAll(".vertical-problem")).indexOf(problemEl);
-        const part = vEdit.dataset.vpart; // "a" eller "b"
-        const digitsOnly = vEdit.textContent.replace(/\D/g, "").slice(0, 3);
+      const slot = getMathSlotFromEl(problemEl);
+      const probIdx = Array.from(section.querySelectorAll(".vertical-problem")).indexOf(problemEl);
+      const part = vEdit.dataset.vpart;
+      const val = parseDigits(vEdit, 3);
 
-        if (slot && slot.items[probIdx] && (part === "a" || part === "b")) {
-          if (digitsOnly !== "") {
-            slot.items[probIdx][part] = Number(digitsOnly);
-          }
-          renderSheet();
+      if (slot && slot.items[probIdx] && (part === "a" || part === "b")) {
+        if (val !== null) slot.items[probIdx][part] = val;
+        renderSheet();
+      }
+      return;
+    }
+
+    // 3. Tiere og enere
+    if (el.dataset.pvIdx !== undefined) {
+      const slot = getMathSlotFromEl(el);
+      const idx = Number(el.dataset.pvIdx);
+      const part = el.dataset.pvPart;
+      const val = parseDigits(el, 3);
+      if (slot && slot.items[idx] && val !== null) {
+        const item = slot.items[idx];
+        if (part === "total") {
+          item.total = val;
+          item.ones = val % 10;
+          item.tens = val - item.ones;
+        } else if (part === "ones") {
+          item.ones = val;
+          item.total = item.tens + item.ones;
+        } else if (part === "tens") {
+          item.tens = val;
+          item.total = item.tens + item.ones;
         }
       }
+      renderSheet();
+      return;
+    }
+
+    // 4. Addisjon / subtraksjon på linje
+    if (el.dataset.hpart) {
+      const itemEl = el.closest("[data-horiz-idx]");
+      const slot = getMathSlotFromEl(el);
+      const idx = Number(itemEl?.dataset.horizIdx);
+      const val = parseDigits(el, 4);
+      if (slot && slot.items[idx] !== undefined && val !== null) {
+        const m = String(slot.items[idx]).match(/(\d+)\s*([+-])\s*(\d+)/);
+        if (m) {
+          const a = el.dataset.hpart === "a" ? val : Number(m[1]);
+          const b = el.dataset.hpart === "b" ? val : Number(m[3]);
+          slot.items[idx] = `${a} ${m[2]} ${b} =`;
+        }
+      }
+      renderSheet();
+      return;
+    }
+
+    // 5. Nabotall
+    if (el.dataset.nbIdx !== undefined) {
+      const slot = getMathSlotFromEl(el);
+      const idx = Number(el.dataset.nbIdx);
+      const pos = Number(el.dataset.nbPos);
+      const val = parseDigits(el, 4);
+      if (slot && slot.items[idx] && val !== null) {
+        const entry = typeof slot.items[idx] === "number"
+          ? { nums: [slot.items[idx] - 1, slot.items[idx], slot.items[idx] + 1], givenIndex: 1 }
+          : slot.items[idx];
+        const start = val - pos;
+        entry.nums = entry.nums.map((_, i) => start + i);
+        slot.items[idx] = entry;
+      }
+      renderSheet();
+      return;
+    }
+
+    // 6. Likninger (Regn ut)
+    if (el.dataset.eqIdx !== undefined) {
+      const slot = getMathSlotFromEl(el);
+      const idx = Number(el.dataset.eqIdx);
+      const part = el.dataset.eqPart;
+      const val = parseDigits(el, 3);
+      if (slot && slot.items[idx] && ["a", "b", "c", "d"].includes(part) && val !== null) {
+        slot.items[idx][part] = val;
+      }
+      renderSheet();
+      return;
+    }
+
+    // 7. Partall og oddetall
+    if (el.dataset.eoIdx !== undefined) {
+      const slot = getMathSlotFromEl(el);
+      const idx = Number(el.dataset.eoIdx);
+      const val = parseDigits(el, 5);
+      if (slot && slot.items[idx] !== undefined && val !== null) {
+        slot.items[idx] = val;
+      }
+      renderSheet();
     }
   });
+
 
 function renderAll() {
     renderSidebarSlots();
@@ -2498,7 +2836,7 @@ function renderAll() {
     renderSheet();
   }
 
-  // Oppdater topp-meny og venstremeny automatisk når brukeren scroller mellom Side 1 og Side 2
+// Oppdater topp-meny og venstremeny automatisk når brukeren scroller mellom Side 1 og Side 2
   const scrollArea = document.querySelector(".sheet-scroll-area");
   if (scrollArea) {
     scrollArea.addEventListener("scroll", () => {
@@ -2519,10 +2857,10 @@ function renderAll() {
     });
   }
 
-// --- KNAPPER FOR DATABASE, UKE OG UTSKRIFT ---
+  // --- KNAPPER FOR DATABASE, UKE OG UTSKRIFT ---
   dbSelect.addEventListener("change", (e) => loadTestFromDropdown(e.target.value));
 
-const newTestModal = document.getElementById("new-test-modal");
+  const newTestModal = document.getElementById("new-test-modal");
   const newWeekInput = document.getElementById("new-week-input");
   const newTitleInput = document.getElementById("new-title-input");
   const confirmNewTestBtn = document.getElementById("btn-confirm-new-test");
@@ -2561,18 +2899,19 @@ const newTestModal = document.getElementById("new-test-modal");
       { value: "none", label: "🚫 Ingen oppgave (Skjul)" },
       { value: "oveord", label: "Øveord (4–10 ruter)" },
       { value: "ordkjeder", label: "Ordkjeder (4–10 ordkjeder)" },
+      { value: "ordkjeder_ruter", label: "Ordkjeder - ruter (4–10 ordkjeder)" },
       { value: "les_forsta", label: "Les og forstå (3 bilder/figurer)" },
-      { value: "skriv_setninger", label: "Skriv setninger" },
-      { value: "rimord", label: "Rimord" },
-      { value: "alfabetisk", label: "Alfabetisk rekkefølge" },
-      { value: "diktat", label: "Diktat / Lytteoppgave" }
+      { value: "les_skriv", label: "Les og skriv (Luketekst 3–6 luker)" },
+      { value: "les_los", label: "Les og løs (Tekst + 3–6 spm)" },
+      { value: "forsta_ord", label: "Å forstå ord (Ord og begreper)" }
     ];
 
     const mathFallback = [
       { value: "none", label: "🚫 Ingen oppgave (Skjul)" },
-      { value: "place_value", label: "Plassverdi (tiere og enere)" },
-      { value: "horizontal_add", label: "Addisjon (vannrett)" },
-      { value: "horizontal_sub", label: "Subtraksjon (vannrett)" },
+      { value: "place_value", label: "Tiere og enere" },
+      { value: "equations", label: "Likhetstegn (Finn manglende tall)" },
+      { value: "horizontal_add", label: "Addisjon på linje" },
+      { value: "horizontal_sub", label: "Subtraksjon på linje" },
       { value: "vertical_add", label: "Oppstilt addisjon" },
       { value: "vertical_sub", label: "Oppstilt subtraksjon" },
       { value: "neighbors", label: "Nabotall" },
@@ -2627,7 +2966,7 @@ const newTestModal = document.getElementById("new-test-modal");
     if (e.target === newTestModal) closeNewTestModal();
   });
 
-confirmNewTestBtn?.addEventListener("click", () => {
+  confirmNewTestBtn?.addEventListener("click", () => {
     const uke = newWeekInput.value.trim();
     const tittel = newTitleInput.value.trim();
 
@@ -2664,7 +3003,7 @@ confirmNewTestBtn?.addEventListener("click", () => {
     saved.unshift(deepClone(currentTest));
     saveTestsToStorage(saved);
     populateDatabaseDropdown();
-   if (dbSelect) dbSelect.value = `saved:${newId}`;
+    if (dbSelect) dbSelect.value = `saved:${newId}`;
 
     weekInput.value = uke;
     titleInput.value = tittel;
@@ -2680,7 +3019,7 @@ confirmNewTestBtn?.addEventListener("click", () => {
     alert(`Prøven «${tittel}» er opprettet og lagret i databasen.\n\nHusk å klikke på «💾 Lagre» dersom du gjør endringer i prøven etterpå!`);
   });
 
-const saveModal = document.getElementById("save-modal");
+  const saveModal = document.getElementById("save-modal");
   const openSaveModal = () => {
     weekInput.value = currentTest.uke || "38";
     titleInput.value = currentTest.tittel || `Uke ${weekInput.value}`;
@@ -2731,7 +3070,7 @@ const saveModal = document.getElementById("save-modal");
     alert(`Lagret «${tittel}» i databasen!`);
   });
 
-document.getElementById("btn-export-js")?.addEventListener("click", () => {
+  document.getElementById("btn-export-js")?.addEventListener("click", () => {
     const grade = String(gradeSelect.value || currentTest.grade || "2");
     const uke = (weekInput.value || "50").toString().trim();
     const tittel = titleInput.value.trim() || `Uke ${uke}`;
@@ -2770,8 +3109,10 @@ document.getElementById("btn-export-js")?.addEventListener("click", () => {
 
     const remaining = getSavedTests().filter((t) => t.id !== currentTest.id);
     saveTestsToStorage(remaining);
+    currentTest.id = null;
+    currentTest.isCustomSaved = false;
     populateDatabaseDropdown();
-    loadTestFromDropdown(dbSelect.options[0].value);
+    renderWelcomeScreen();
   });
 
   weekInput.addEventListener("input", (e) => {
@@ -2789,8 +3130,6 @@ document.getElementById("btn-export-js")?.addEventListener("click", () => {
     renderTopToolbar();
     renderSheet();
   });
-
-
 
   document.getElementById("btn-new-math").addEventListener("click", () => {
     generateMathData();
@@ -2829,7 +3168,7 @@ document.getElementById("btn-export-js")?.addEventListener("click", () => {
     });
   });
 
-// Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve
+  // Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve
   populateDatabaseDropdown();
   renderWelcomeScreen();
 });
