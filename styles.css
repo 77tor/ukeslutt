@@ -111,7 +111,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .a4-page[data-page="2"] .math-slots-container { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; padding-top: 14px; }
 .sheet-section { margin-bottom: 16px; }
 .slots-container .sheet-section, .math-slots-container .sheet-section { margin-bottom: 0; }
-.section-title { font-size: 1.85rem; font-weight: bold; margin-bottom: 7px; }
+.section-title, .sheet-section h2, .sheet-section h3 { font-size: 1.85rem; font-weight: bold; margin-bottom: 7px; padding: 4px 0; border-radius: 6px; border-left: 4px solid transparent; }
 
 [contenteditable="true"] { outline: none; border-radius: 3px; transition: background 0.15s; }
 [contenteditable="true"]:hover, [contenteditable="true"]:focus { background-color: #fef9c3; box-shadow: 0 0 0 2px #fde047; }
@@ -169,7 +169,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .a4-page.theme-purple { --theme-primary: #6d28d9; --theme-border: #7c3aed; --theme-soft: #f5f3ff; }
 
 .a4-page .sheet-main-title, .a4-page .header-field, .a4-page .section-title, .a4-page .sheet-section h2, .a4-page .sheet-section h3 { color: var(--theme-primary); }
-.a4-page:not(.theme-mono) .section-title, .a4-page:not(.theme-mono) .sheet-section h2, .a4-page:not(.theme-mono) .sheet-section h3 { background-color: var(--theme-soft); padding: 4px 10px; border-radius: 6px; border-left: 4px solid var(--theme-primary); }
+.a4-page:not(.theme-mono) .section-title, .a4-page:not(.theme-mono) .sheet-section h2, .a4-page:not(.theme-mono) .sheet-section h3 { background-color: var(--theme-soft); padding: 4px 10px; border-left-color: var(--theme-primary); }
 .a4-page .sheet-week-pill { background-color: var(--theme-soft); border-color: var(--theme-border); color: var(--theme-primary); }
 .a4-page .sheet-header, .a4-page .header-field .line-fill, .a4-page table, .a4-page th, .a4-page td, .a4-page .seq-cell, .a4-page .neighbor-box, .a4-page .reading-box, .a4-page .reading-card, .a4-page .word-grid td, .a4-page .chain-grid td { border-color: var(--theme-border); }
 .a4-page .blank-box { border-color: #000 !important; }
@@ -193,7 +193,6 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .answer-key-text, .blank-box.has-answer, .neighbor-box.answer-filled, .seq-cell.answer-filled { color: #b91c1c; font-weight: 700; }
 .vocab-alt-correct { color: #b91c1c; font-weight: 700; text-decoration: underline; }
 .vertical-answer { color: #b91c1c; font-weight: 700; text-align: right; padding-top: 2px; }
-
 /* 4. SIDE 1: OPPGAVEMODULER (NORSK) */
 
 /* Øveord */
