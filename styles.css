@@ -7,8 +7,13 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .app-layout { display: flex; min-height: 100vh; }
 .hidden { display: none !important; }
 
-/* 2. VENSTREMENY & SKJEMAER */
-.sidebar { width: 430px; background-color: #0b1120; color: #f8fafc; padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; position: fixed; top: 0; bottom: 0; left: 0; overflow-y: auto; border-right: 1px solid #1e293b; box-shadow: 3px 0 14px rgba(0, 0, 0, 0.25); z-index: 100; }
+/* 2. VENSTREMENY, SKJEMAER & KNAPPER */
+.sidebar { width: 440px; background-color: #0b1120; color: #f8fafc; padding: 12px 14px 36px 14px; display: flex; flex-direction: column; gap: 9px; position: fixed; top: 0; bottom: 0; left: 0; overflow-y: auto; overflow-x: hidden; border-right: 1px solid #1e293b; box-shadow: 3px 0 14px rgba(0, 0, 0, 0.25); z-index: 100; scrollbar-width: thin; scrollbar-color: #475569 #0b1120; }
+.sidebar::-webkit-scrollbar { width: 7px; }
+.sidebar::-webkit-scrollbar-track { background: #0b1120; }
+.sidebar::-webkit-scrollbar-thumb { background-color: #475569; border-radius: 4px; }
+.sidebar > * { flex-shrink: 0; }
+
 .sidebar-header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 4px; border-bottom: 1px solid #1e293b; }
 .sidebar-header h1 { font-size: 1.25rem; color: #38bdf8; }
 .sidebar-header p { font-size: 0.78rem; color: #94a3b8; }
@@ -17,69 +22,79 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .menu-section h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: #cbd5e1; border-bottom: 1px solid #26334d; padding-bottom: 4px; }
 .menu-section label { font-size: 0.83rem; color: #e2e8f0; }
 .small-note { font-size: 0.78rem; color: #94a3b8; }
-.menu-section select, .menu-section input[type="text"], .menu-section input[type="number"] { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background-color: #0b1120; color: #fff; font-size: 0.85rem; }
+.menu-section select, .menu-section input[type="text"], .menu-section input[type="number"] { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background-color: #0b1120; color: #fff; font-size: 0.84rem; }
 .menu-section select:focus, .menu-section input:focus { outline: none; border-color: #38bdf8; }
+.sidebar-footer-section { margin-top: auto; background-color: #131c31; border-color: #26334d; }
 
-/* Trekkspill-seksjoner med tydelig fargekoding per fag */
-.accordion-item { padding: 0; overflow: hidden; border-left: 4px solid #475569; transition: border-color 0.15s, box-shadow 0.15s; }
+/* Trekkspill-seksjoner i venstremeny */
+.accordion-item { padding: 0; overflow: visible; border-left: 4px solid #475569; transition: border-color 0.15s, box-shadow 0.15s; }
 .accordion-item:not(.collapsed) { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22); }
-.accordion-header { width: 100%; background: #162036; border: none; color: #e2e8f0; padding: 11px 12px; font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; }
+.accordion-header { width: 100%; background: #162036; border: none; border-radius: 5px 8px 0 0; color: #e2e8f0; padding: 10px 12px; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; }
+.accordion-item.collapsed .accordion-header { border-radius: 5px 8px 8px 5px; background: #11192c; color: #94a3b8; }
 .accordion-header:hover { background-color: #1d2b47; }
-.accordion-item.collapsed .accordion-header { background: #11192c; color: #94a3b8; }
 .accordion-item.collapsed .accordion-header:hover { background: #162036; color: #e2e8f0; }
-.accordion-body { padding: 10px 12px 12px 12px; border-top: 1px solid #26334d; display: flex; flex-direction: column; gap: 9px; background-color: #11192c; }
+.accordion-body { padding: 9px 10px 11px 10px; border-top: 1px solid #26334d; border-radius: 0 0 8px 5px; display: flex; flex-direction: column; gap: 8px; background-color: #11192c; }
 .accordion-item.collapsed .accordion-body { display: none; }
 
-/* Seksjon 1: Database & Mal (Skifer/Indigo) */
 .sidebar .accordion-item:nth-of-type(2) { border-left-color: #64748b; }
 .sidebar .accordion-item:nth-of-type(2):not(.collapsed) { border-color: #475569; border-left-width: 4px; }
 .sidebar .accordion-item:nth-of-type(2):not(.collapsed) .accordion-header { background: linear-gradient(90deg, rgba(100, 116, 139, 0.28), #162036); color: #e2e8f0; }
 
-/* Seksjon 2: Side 1 – Norsk (Blå – matcher verktøylinjens SIDE 1: NORSK) */
 .sidebar .accordion-item:nth-of-type(3) { border-left-color: #0284c7; }
 .sidebar .accordion-item:nth-of-type(3):not(.collapsed) { border-color: #0369a1; border-left-width: 4px; }
 .sidebar .accordion-item:nth-of-type(3):not(.collapsed) .accordion-header { background: linear-gradient(90deg, rgba(2, 132, 199, 0.28), #162036); color: #7dd3fc; }
 .sidebar .accordion-item:nth-of-type(3) .slot-config-box { border-left: 3px solid #0284c7; }
-.sidebar .accordion-item:nth-of-type(3) .slot-config-box > label:first-child,
-.sidebar .accordion-item:nth-of-type(3) .slot-config-box > span:first-child { color: #7dd3fc; }
+.sidebar .accordion-item:nth-of-type(3) .slot-config-box > label:first-child, .sidebar .accordion-item:nth-of-type(3) .slot-config-box > span:first-child { color: #7dd3fc; }
 
-/* Seksjon 3: Side 2 – Matematikk (Lilla – matcher verktøylinjens SIDE 2: MATEMATIKK) */
 .sidebar .accordion-item:nth-of-type(4) { border-left-color: #7c3aed; }
 .sidebar .accordion-item:nth-of-type(4):not(.collapsed) { border-color: #6d28d9; border-left-width: 4px; }
 .sidebar .accordion-item:nth-of-type(4):not(.collapsed) .accordion-header { background: linear-gradient(90deg, rgba(124, 58, 237, 0.3), #162036); color: #d8b4fe; }
 .sidebar .accordion-item:nth-of-type(4) .slot-config-box { border-left: 3px solid #7c3aed; }
-.sidebar .accordion-item:nth-of-type(4) .slot-config-box > label:first-child,
-.sidebar .accordion-item:nth-of-type(4) .slot-config-box > span:first-child { color: #d8b4fe; }
+.sidebar .accordion-item:nth-of-type(4) .slot-config-box > label:first-child, .sidebar .accordion-item:nth-of-type(4) .slot-config-box > span:first-child { color: #d8b4fe; }
 
-.sidebar-footer-section { margin-top: auto; background-color: #131c31; border-color: #26334d; }
+/* Oppgave-kort & kontroller i venstremeny */
+.slot-config-box { background-color: #1e293b; border: 1px solid #3b4c6b; border-left: 3px solid #475569; border-radius: 7px; padding: 8px 9px; display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 6px 6px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18); }
+.slot-config-box > label:first-child, .slot-config-box > span:first-child { font-weight: 700; font-size: 0.82rem; white-space: nowrap; }
+.slot-config-box > select { min-width: 0; padding: 5px 6px; font-size: 0.82rem; }
+.slot-controls { grid-column: 1 / -1; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; padding-top: 6px; border-top: 1px dashed #334155; }
+.slot-controls .btn { padding: 5px 8px; font-size: 0.8rem; flex: 1; }
+.slot-accordion-header { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; padding: 4px 2px; border-radius: 4px; }
+.slot-accordion-header:hover { background-color: rgba(255, 255, 255, 0.06); }
+.slot-accordion-title { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
+.slot-accordion-summary { font-weight: 400; opacity: 0.8; font-size: 0.82rem; }
+.slot-accordion-body.collapsed { display: none; }
 
 .input-row { display: grid; grid-template-columns: 75px 1fr; gap: 8px; }
-.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; font-weight: 600; }
-
-/* Oppgave-kort (Oppgave 1, 2 og 3) – tydelig adskilt fra bakgrunn og hverandre */
-.slot-config-box { background-color: #1e293b; border: 1px solid #3b4c6b; border-left: 3px solid #475569; border-radius: 7px; padding: 9px 10px; display: grid; grid-template-columns: 102px 1fr; align-items: center; gap: 7px 8px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18); }
-.slot-config-box > label:first-child, .slot-config-box > span:first-child { font-weight: 700; font-size: 0.83rem; white-space: nowrap; }
-.slot-controls { grid-column: 1 / -1; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; margin-top: 3px; padding-top: 7px; border-top: 1px dashed #334155; }
-.slot-controls .btn { padding: 5px 8px; font-size: 0.8rem; flex: 1; }
-.inline-control { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+.inline-control { display: flex; align-items: center; gap: 5px; font-size: 0.8rem; }
 .inline-control input[type="number"] { width: 54px; padding: 3px 5px; }
 
 /* Knapper */
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.btn-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.btn-row-3 .btn { padding: 8px 6px; font-size: 0.84rem; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .btn { padding: 8px 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.85rem; transition: background 0.15s; text-align: center; }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; pointer-events: none; }
+.btn-compact { padding: 5px 10px; font-size: 0.8rem; }
 .btn-primary { background-color: #0284c7; color: white; }
 .btn-primary:hover { background-color: #0369a1; }
 .btn-secondary { background-color: #334155; color: #f1f5f9; }
 .btn-secondary:hover { background-color: #475569; }
+.btn-indigo { background-color: #4f46e5; color: #ffffff; border: 1px solid #4338ca; }
+.btn-indigo:hover { background-color: #4338ca; }
+.btn-success { background-color: #16a34a; color: #fff; border: 1px solid #15803d; }
+.btn-success:hover { background-color: #15803d; }
 .btn-danger { background-color: #991b1b; color: #fee2e2; font-size: 0.8rem; padding: 6px; }
 .btn-danger:hover { background-color: #b91c1c; }
 .btn-print { background-color: #16a34a; color: white; font-size: 0.98rem; padding: 10px; }
 .btn-print:hover { background-color: #15803d; }
+#btn-toggle-answers.active { background-color: #b91c1c; color: #ffffff; border-color: #991b1b; }
 
 /* 3. ARBEIDSFLATE, TOPP-MENY & A4-ARK */
 .workspace { margin-left: 430px; width: calc(100% - 430px); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 .sheet-scroll-area { flex: 1; overflow-y: auto; padding: 25px; display: flex; flex-direction: column; align-items: center; }
 #sheet-container { display: flex; flex-direction: column; align-items: center; gap: 25px; }
+
 .top-toolbar { flex-shrink: 0; width: 100%; z-index: 90; background-color: #1e293b; color: #f8fafc; border-bottom: 1px solid #334155; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15); }
 .toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .toolbar-badge { background-color: #0284c7; color: #fff; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 11px; border-radius: 5px; }
@@ -87,15 +102,22 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .toolbar-field { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; color: #cbd5e1; white-space: nowrap; }
 .toolbar-field select { padding: 5px 9px; border-radius: 5px; border: 1px solid #475569; background-color: #0f172a; color: #fff; font-size: 0.88rem; cursor: pointer; }
 
-.a4-page { --font-scale: 1.48; width: 210mm; min-height: 297mm; background: white; padding: 8mm 17mm 8.5mm 17mm; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); display: flex; flex-direction: column; justify-content: space-between; font-family: "Trykkskrift", "Segoe UI", sans-serif; color: #000; }
+/* A4-ark & redigerbare felter */
+.a4-page { --font-scale: 1.48; --theme-primary: #0f172a; --theme-border: #1e293b; --theme-soft: #f1f5f9; position: relative; width: 210mm; min-height: 297mm; background: white; padding: 8mm 17mm 9.5mm 17mm; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); display: flex; flex-direction: column; justify-content: space-between; font-family: "Trykkskrift", "Segoe UI", sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.a4-page.fit-one-page { height: 297mm; overflow: hidden; display: flex; flex-direction: column; }
+.page1-inner { flex: 1; display: flex; flex-direction: column; height: 100%; }
+.slots-container { display: flex; flex-direction: column; gap: 16px; }
+.a4-page[data-page="2"] { display: flex; flex-direction: column; min-height: 297mm; }
+.a4-page[data-page="2"] .math-slots-container { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; padding-top: 14px; }
+.sheet-section { margin-bottom: 16px; }
+.slots-container .sheet-section, .math-slots-container .sheet-section { margin-bottom: 0; }
+.section-title { font-size: 1.85rem; font-weight: bold; margin-bottom: 7px; }
+
 [contenteditable="true"] { outline: none; border-radius: 3px; transition: background 0.15s; }
 [contenteditable="true"]:hover, [contenteditable="true"]:focus { background-color: #fef9c3; box-shadow: 0 0 0 2px #fde047; }
 .editable-num { display: inline-block; min-width: 1.1em; text-align: center; cursor: text; }
-@media print {
-  .editable-num { background: transparent !important; box-shadow: none !important; }
-}
 
-/* Font-valg & Skriftstørrelse for A4-arket */
+/* Font-valg & Skriftstørrelse */
 .a4-page.font-trykkskrift { font-family: "Trykkskrift", "Segoe UI", sans-serif; }
 .a4-page.font-stavskrift { font-family: "Stavskrift", "Comic Sans MS", cursive; }
 .a4-page.font-comic { font-family: "Comic Sans MS", "Chalkboard SE", sans-serif; }
@@ -105,13 +127,12 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .a4-page.size-medium { --font-scale: 1.48; }
 .a4-page.size-large { --font-scale: 1.68; }
 .a4-page.size-xlarge { --font-scale: 1.88; }
+.sheet-section.task-size-small { --font-scale: 1.28; font-size: 0.88em; }
+.sheet-section.task-size-medium { --font-scale: 1.48; font-size: 1em; }
+.sheet-section.task-size-large { --font-scale: 1.68; font-size: 1.14em; }
+.sheet-section.task-size-xlarge { --font-scale: 1.88; font-size: 1.28em; }
 
-/* Individuell tekststørrelse per oppgave (overstyrer sidens standard) */
-.sheet-section.task-size-small { --font-scale: 1.28; }
-.sheet-section.task-size-medium { --font-scale: 1.48; }
-.sheet-section.task-size-large { --font-scale: 1.68; }
-.sheet-section.task-size-xlarge { --font-scale: 1.88; }
-
+/* Topptekst & Fasit-merke */
 .sheet-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 14px; margin-bottom: 18px; border: 2px solid #000; border-radius: 10px; background-color: #f8fafc; min-height: 62px; }
 .sheet-title-block { display: flex; align-items: center; gap: 12px; transform: translateY(4px); }
 .sheet-main-title { font-size: 2rem; font-weight: 800; letter-spacing: 0.01em; line-height: 1; display: inline-flex; align-items: center; }
@@ -120,59 +141,77 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .line-fill { display: inline-block; border-bottom: 2px solid #000; min-width: 230px; height: 1em; }
 .line-fill.short { min-width: 60px; text-align: center; }
 
-.fasit-badge {
-  display: inline-block;
-  color: #b91c1c;
-  background-color: #fee2e2;
-  border: 2.5px solid #b91c1c;
-  border-radius: 6px;
-  padding: 2px 14px;
-  font-family: Arial, sans-serif;
-  font-weight: 900;
-  font-size: 1.5rem;
-  letter-spacing: 0.14em;
-  transform: rotate(-2deg);
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
-}
+.fasit-badge { display: inline-block; color: #b91c1c; background-color: #fee2e2; border: 2.5px solid #b91c1c; border-radius: 6px; padding: 2px 14px; font-family: Arial, sans-serif; font-weight: 900; font-size: 1.5rem; letter-spacing: 0.14em; transform: rotate(-2deg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.math-fasit-header { position: absolute; top: 7mm; right: 17mm; margin-bottom: 0; z-index: 10; pointer-events: none; }
 
-.math-fasit-header {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 6px;
-}
+/* Bunntekst & belønnings-/egenvurderingsfelt */
+.sheet-footer { margin-top: auto; padding-top: 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; font-size: calc(1.2rem * var(--font-scale)); }
+.sheet-footer .sett-line { font-size: 1rem; white-space: nowrap; }
+.footer-widget { display: flex; align-items: center; gap: 10px; }
+.footer-widget-label { font-size: 0.9rem; color: #1e293b; }
+.footer-faces { display: flex; align-items: center; gap: 8px; }
+.footer-faces svg { width: 28px; height: 28px; stroke: #000; fill: none; stroke-width: 1.8; }
+.footer-star-box { display: flex; align-items: center; gap: 8px; }
+.footer-star-box svg { width: 34px; height: 34px; stroke: #000; fill: none; stroke-width: 1.8; }
+.footer-sticker-box { border: 1.5px dashed #334155; border-radius: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-align: center; min-width: 130px; }
 
+/* Rammer, Fargetemaer & Vannmerke */
+.a4-page:not(.border-none)::after { content: ""; position: absolute; inset: 5.5mm 7.5mm 7.5mm 7.5mm; pointer-events: none; z-index: 2; border-color: var(--theme-border); }
+.a4-page.border-simple::after { border: 1.5px solid var(--theme-border); }
+.a4-page.border-double::after { border: 4px double var(--theme-border); }
+.a4-page.border-dashed::after { border: 2px dashed var(--theme-border); border-radius: 10px; }
+.a4-page.border-rounded::after { border: 2px solid var(--theme-border); border-radius: 16px; }
 
-.sheet-section { margin-bottom: 16px; }
-.section-title { font-size: 1.85rem; font-weight: bold; margin-bottom: 7px; }
-.sheet-footer { margin-top: auto; padding-top: 12px; font-size: calc(1.2rem * var(--font-scale)); display: flex; align-items: baseline; gap: 8px; }
+.a4-page.theme-blue { --theme-primary: #1d4ed8; --theme-border: #2563eb; --theme-soft: #eff6ff; }
+.a4-page.theme-green { --theme-primary: #15803d; --theme-border: #16a34a; --theme-soft: #f0fdf4; }
+.a4-page.theme-orange { --theme-primary: #c2410c; --theme-border: #ea580c; --theme-soft: #fff7ed; }
+.a4-page.theme-red { --theme-primary: #b91c1c; --theme-border: #dc2626; --theme-soft: #fef2f2; }
+.a4-page.theme-purple { --theme-primary: #6d28d9; --theme-border: #7c3aed; --theme-soft: #f5f3ff; }
 
-.a4-page.fit-one-page { height: 297mm; overflow: hidden; display: flex; flex-direction: column; }
-.page1-inner { flex: 1; display: flex; flex-direction: column; height: 100%; }
-.slots-container { display: flex; flex-direction: column; gap: 16px; }
-.slots-container .sheet-section { margin-bottom: 0; }
+.a4-page .sheet-main-title, .a4-page .header-field, .a4-page .section-title, .a4-page .sheet-section h2, .a4-page .sheet-section h3 { color: var(--theme-primary); }
+.a4-page:not(.theme-mono) .section-title, .a4-page:not(.theme-mono) .sheet-section h2, .a4-page:not(.theme-mono) .sheet-section h3 { background-color: var(--theme-soft); padding: 4px 10px; border-radius: 6px; border-left: 4px solid var(--theme-primary); }
+.a4-page .sheet-week-pill { background-color: var(--theme-soft); border-color: var(--theme-border); color: var(--theme-primary); }
+.a4-page .sheet-header, .a4-page .header-field .line-fill, .a4-page table, .a4-page th, .a4-page td, .a4-page .seq-cell, .a4-page .neighbor-box, .a4-page .reading-box, .a4-page .reading-card, .a4-page .word-grid td, .a4-page .chain-grid td { border-color: var(--theme-border); }
+.a4-page .blank-box { border-color: #000 !important; }
+
+.page-watermark { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4.5mm; display: inline-flex; align-items: center; gap: 5px; font-family: "Segoe UI", Arial, sans-serif; font-size: 0.72rem; font-weight: 600; color: var(--theme-primary); background-color: transparent; padding: 2px 10px; white-space: nowrap; pointer-events: none; z-index: 6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page-watermark img { height: 13px; width: auto; object-fit: contain; transition: filter 0.15s; }
+.a4-page.theme-mono .page-watermark img { filter: brightness(0); }
+.a4-page.theme-blue .page-watermark img { filter: brightness(0) saturate(100%) invert(21%) sepia(95%) saturate(2650%) hue-rotate(221deg) brightness(91%) contrast(96%); }
+.a4-page.theme-green .page-watermark img { filter: brightness(0) saturate(100%) invert(34%) sepia(74%) saturate(1120%) hue-rotate(113deg) brightness(92%) contrast(94%); }
+.a4-page.theme-orange .page-watermark img { filter: brightness(0) saturate(100%) invert(31%) sepia(93%) saturate(1850%) hue-rotate(14deg) brightness(93%) contrast(96%); }
+.a4-page.theme-red .page-watermark img { filter: brightness(0) saturate(100%) invert(18%) sepia(88%) saturate(3450%) hue-rotate(353deg) brightness(86%) contrast(98%); }
+.a4-page.theme-purple .page-watermark img { filter: brightness(0) saturate(100%) invert(22%) sepia(85%) saturate(3800%) hue-rotate(259deg) brightness(88%) contrast(96%); }
+
+.a4-page:not(.border-none) .page-watermark { bottom: 7.5mm; transform: translate(-50%, 50%); background-color: #ffffff; color: var(--theme-primary); border-color: var(--theme-border); padding: 2px 12px; }
+.a4-page.border-simple .page-watermark { border: 1.5px solid var(--theme-border); border-radius: 3px; }
+.a4-page.border-double .page-watermark { border: 4px double var(--theme-border); border-radius: 3px; }
+.a4-page.border-dashed .page-watermark { border: 2px dashed var(--theme-border); border-radius: 8px; }
+.a4-page.border-rounded .page-watermark { border: 2px solid var(--theme-border); border-radius: 999px; }
+
+/* Fasit-visning på arket */
+.answer-key-text, .blank-box.has-answer, .neighbor-box.answer-filled, .seq-cell.answer-filled { color: #b91c1c; font-weight: 700; }
+.vocab-alt-correct { color: #b91c1c; font-weight: 700; text-decoration: underline; }
+.vertical-answer { color: #b91c1c; font-weight: 700; text-align: right; padding-top: 2px; }
 
 /* 4. SIDE 1: OPPGAVEMODULER (NORSK) */
 
 /* Øveord */
 .oveord-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background-color: #000; border: 2px solid #000; }
-.oveord-box { min-height: 58px; padding: 6px 10px; font-size: calc(1.1rem * var(--font-scale)); background-color: #fff; border: none; border-radius: 0; display: flex; align-items: flex-start; }
+.oveord-box { position: relative; min-height: 58px; padding: 6px 10px; font-size: calc(1.1rem * var(--font-scale)); background-color: #fff; border: none; border-radius: 0; display: flex; align-items: center; justify-content: center; }
 .oveord-box:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.oveord-box .oveord-num { position: absolute; top: 4px; left: 8px; }
+.oveord-box .oveord-answer { color: #b91c1c; font-weight: 700; min-width: 40px; text-align: center; }
 .sheet-section.task-size-small .oveord-box { min-height: 46px; }
 .sheet-section.task-size-medium .oveord-box { min-height: 58px; }
 .sheet-section.task-size-large .oveord-box { min-height: 74px; }
 .sheet-section.task-size-xlarge .oveord-box { min-height: 92px; }
 
-.oveord-box { position: relative; display: flex; align-items: center; justify-content: center; }
-.oveord-box .oveord-num { position: absolute; top: 4px; left: 8px; }
-.oveord-box .oveord-answer { color: #b91c1c; font-weight: 700; min-width: 40px; text-align: center; }
-
-/* Ordkjeder */
+/* Ordkjeder & Ordkjeder - ruter */
 .ordkjeder-grid { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #000; }
 .ordkjede-box { min-height: 46px; padding: 4px; border: 1px solid #000; display: flex; align-items: center; justify-content: center; font-size: calc(1.15rem * var(--font-scale)); }
 .ordkjede-box:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
-/* Ordkjeder - ruter */
 .ordkjede-ruter-grid { border: 2px solid #000; display: flex; flex-direction: column; }
 .ordkjede-rute-row { display: grid; border-bottom: 1px solid #000; width: 100%; }
 .ordkjede-rute-row:last-child { border-bottom: none; }
@@ -183,9 +222,19 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .ordkjede-rute-blank { border-right: 1px solid #000; min-height: 48px; }
 .ordkjede-rute-blank:last-child { border-right: none; }
 
+.a4-page .task-size-small .ordkjede-box, .a4-page .task-size-small .ordkjede-rute-word, .a4-page .task-size-small .ordkjede-rute-blank { font-size: 1.3rem !important; }
+.a4-page .task-size-medium .ordkjede-box, .a4-page .task-size-medium .ordkjede-rute-word, .a4-page .task-size-medium .ordkjede-rute-blank { font-size: 1.7rem !important; }
+.a4-page .task-size-large .ordkjede-box, .a4-page .task-size-large .ordkjede-rute-word, .a4-page .task-size-large .ordkjede-rute-blank { font-size: 2.2rem !important; }
+.a4-page .task-size-xlarge .ordkjede-box, .a4-page .task-size-xlarge .ordkjede-rute-word, .a4-page .task-size-xlarge .ordkjede-rute-blank { font-size: 2.75rem !important; }
+.a4-page .task-size-large .ordkjede-box, .a4-page .task-size-large .ordkjede-rute-row { min-height: 52px !important; }
+.a4-page .task-size-xlarge .ordkjede-box, .a4-page .task-size-xlarge .ordkjede-rute-row { min-height: 64px !important; }
 
-.les-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid #000; }
-.les-card { border: 1px solid #000; padding: 6px 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-height: 225px; position: relative; }
+/* Les og forstå */
+.les-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 !important; border: 2px solid #000; }
+.les-grid > * { border: none; border-right: 1.5px solid #000; border-bottom: 1.5px solid #000; }
+.les-grid > *:nth-child(3n) { border-right: none; }
+.les-grid > *:nth-last-child(-n + 3) { border-bottom: none; }
+.les-card { padding: 6px 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-height: 225px; position: relative; }
 .les-number { position: absolute; top: 3px; left: 6px; font-size: calc(1.15rem * var(--font-scale)); font-weight: bold; }
 .les-text { text-align: center; font-size: calc(1.15rem * var(--font-scale)); line-height: 1.28; margin-top: 4px; width: 100%; padding: 0 2px; }
 .les-svg, .les-custom-img { width: 110px; height: 110px; object-fit: contain; margin-top: 6px; }
@@ -194,36 +243,46 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .les-grid.img-size-large .les-svg, .les-grid.img-size-large .les-custom-img { width: 140px; height: 140px; }
 .les-grid.img-size-xlarge .les-svg, .les-grid.img-size-xlarge .les-custom-img { width: 170px; height: 170px; }
 
+/* Les og skriv (hulltekst) */
 .word-bank-box { border: 2px solid #000; padding: 8px 14px; margin-bottom: 10px; display: flex; flex-wrap: wrap; justify-content: space-around; gap: 12px; font-size: calc(1.15rem * var(--font-scale)); font-weight: bold; background-color: #fafafa; }
 .cloze-text-box { border: 2px solid #000; padding: 12px 14px; font-size: calc(1.15rem * var(--font-scale)); line-height: 2.1; }
 .cloze-blank { display: inline-block; border-bottom: 2px solid #000; min-width: 95px; margin: 0 4px; height: 1.1em; }
 .cloze-editor-note { font-family: "Segoe UI", sans-serif; font-size: 0.78rem; color: #475569; margin-top: 4px; }
 
+/* Les og løs */
 .reading-passage-box { border: 2px solid #000; padding: 10px 14px; font-size: calc(1.1rem * var(--font-scale)); line-height: 1.5; margin-bottom: 10px; }
 .questions-list { display: flex; flex-direction: column; gap: 10px; }
 .question-item { font-size: calc(1.08rem * var(--font-scale)); }
 .question-line { border-bottom: 1.5px solid #000; height: 24px; width: 100%; margin-top: 2px; }
 
+/* Å forstå ord (Ord og begreper) */
 .vocab-list { border: 2px solid #000; display: flex; flex-direction: column; }
-.vocab-row { display: grid; grid-template-columns: 170px 1fr; border-bottom: 1px solid #000; font-size: calc(1.12rem * var(--font-scale)); }
+.vocab-row { display: grid; grid-template-columns: 165px 1fr; border-bottom: 1.5px solid #000; font-size: calc(1.06rem * var(--font-scale)); }
 .vocab-row:last-child { border-bottom: none; }
-.vocab-word { padding: 9px 12px; font-weight: bold; border-right: 1px solid #000; background-color: #f8fafc; }
-.vocab-options { padding: 9px 14px; display: flex; justify-content: space-between; gap: 12px; }
+.vocab-word { padding: 10px 12px; font-weight: bold; border-right: 1.5px solid #000; background-color: #f8fafc; display: flex; align-items: center; }
+.vocab-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vocab-options > * { padding: 10px 10px; border-right: 1px dashed #94a3b8; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; }
+.vocab-options > *:last-child { border-right: none; }
 
 /* 5. SIDE 2: MATEMATIKK */
 .math-grid-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 30px; font-size: calc(1.2rem * var(--font-scale)); }
 .math-item { padding: 4px 0; display: flex; align-items: center; gap: 6px; }
 .blank-box { display: inline-flex; align-items: center; justify-content: center; min-width: 55px; height: 1.1em; border-bottom: 2px solid #000; vertical-align: -3px; }
 
+/* Oppstilt addisjon / subtraksjon */
 .vertical-math-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px 16px; margin-top: 12px; }
 .vertical-problem { display: flex; flex-direction: column; align-items: flex-end; font-size: calc(1.25rem * var(--font-scale)); width: 85px; margin: 0 auto; }
 .vertical-problem .v-row, .vertical-problem .bottom-row, .vertical-problem .answer-space { display: flex; justify-content: flex-end; align-items: center; }
+.vertical-problem .v-top-row { padding-top: 0.75em; }
 .vertical-problem .v-digits { display: flex; justify-content: flex-end; }
-.vertical-problem .v-digit { display: inline-block; width: 0.72em; text-align: center; }
+.vertical-problem .v-digit { position: relative; display: inline-flex; justify-content: center; width: 0.72em; text-align: center; }
 .vertical-problem .v-num-edit { min-width: 1.44em; min-height: 1.05em; cursor: text; }
+.vertical-problem .v-hint { position: absolute; top: -0.95em; left: 50%; transform: translateX(-50%); font-size: 0.52em; font-weight: 700; color: #dc2626; line-height: 1; pointer-events: none; }
+.vertical-problem .v-digit.v-crossed::after { content: ""; position: absolute; top: 22%; left: 12%; width: 76%; height: 2px; background-color: #dc2626; transform: translateY(-50%) rotate(-50deg); pointer-events: none; }
 .vertical-problem .answer-space { height: 32px; width: 100%; border-bottom: 3.5px double #000; margin-top: 4px; }
 .vertical-problem .bottom-row { justify-content: space-between; width: 100%; border-bottom: 1.25px solid #000; padding-bottom: 0; line-height: 1.05; }
 
+/* Tallrekker */
 .number-sequence { display: flex; width: 100%; gap: 10px; margin-bottom: 22px; }
 .number-sequence .seq-cell { flex: 1; min-width: 0; height: 50px; display: flex; align-items: center; justify-content: center; border: 2px solid #000; font-size: 1.8rem !important; font-weight: 700; background-color: #fff; box-sizing: border-box; }
 .sheet-section.task-size-small .number-sequence .seq-cell { height: 44px; font-size: 1.55rem !important; }
@@ -232,8 +291,15 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .sheet-section.task-size-xlarge .number-sequence .seq-cell { height: 64px; font-size: 2.3rem !important; }
 .a4-page.font-trykkskrift .number-sequence .seq-cell, .font-trykkskrift .number-sequence .seq-cell { line-height: 1; padding-top: 0.22em; }
 
+/* Nabotall */
+.neighbors-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; align-items: center; margin-top: 8px; }
+.neighbor-group { display: inline-flex; align-items: center; }
+.neighbor-box { display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 44px; padding: 0 8px; border: 2px solid #000; margin-left: -2px; font-weight: 600; background-color: #fff; }
+.neighbor-box:first-child { margin-left: 0; }
+.neighbor-box.given { background-color: #f1f5f9; font-weight: 700; }
+
 /* Tallord til tall */
-.number-words-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 24px; }
+.number-words-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 24px; align-items: center; margin-top: 8px; }
 .number-words-grid.cols-2 { grid-template-columns: repeat(2, 1fr); gap: 14px 32px; }
 .number-words-grid.cols-1 { grid-template-columns: 1fr; gap: 12px 0; }
 .number-words-grid .math-item { font-size: 1.55rem !important; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; line-height: 1.35; }
@@ -246,17 +312,43 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .number-words-grid .blank-box { min-width: 2.2em !important; flex-shrink: 0; }
 .number-words-grid .blank-box.wide-blank { min-width: 3.3em !important; }
 
-/* 6. MODAL & BILDEGALLERI */
+/* Partall og oddetall (rutenett & tallsky i boks) */
+.number-cloud { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px 12px; text-align: center; font-size: calc(1.45rem * var(--font-scale, 1)); font-weight: 600; padding: 12px 0; }
+.number-cloud > div { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; }
+.number-cloud .even-odd-match { color: #dc2626; }
+.number-cloud .even-odd-match::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.2em; height: 2.2em; transform: translate(-50%, -50%); border: 2.5px solid #dc2626; border-radius: 999px; pointer-events: none; box-sizing: border-box; }
+
+.number-cloud-box { position: relative; width: 100%; height: 185px; border: 2px solid #000; border-radius: 10px; background-color: #fff; margin-top: 8px; box-sizing: border-box; overflow: hidden; }
+.number-cloud-box .cloud-scatter-item { position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); font-size: calc(1.75rem * var(--font-scale, 1)); font-weight: 600; padding: 4px 8px; user-select: text; line-height: 1; }
+.number-cloud-box .cloud-scatter-item.even-odd-match { color: #dc2626; }
+.number-cloud-box .cloud-scatter-item.even-odd-match::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.1em; height: 2.1em; transform: translate(-50%, -50%); border: 2.5px solid #dc2626; border-radius: 999px; pointer-events: none; box-sizing: border-box; }
+.sheet-section.task-size-small .number-cloud-box .cloud-scatter-item { font-size: 1.45rem; }
+.sheet-section.task-size-medium .number-cloud-box .cloud-scatter-item { font-size: 1.75rem; }
+.sheet-section.task-size-large .number-cloud-box .cloud-scatter-item { font-size: 2.05rem; }
+.sheet-section.task-size-xlarge .number-cloud-box .cloud-scatter-item { font-size: 2.35rem; }
+
+/* Tiere og enere (2 eller 3 kolonner) */
+.place-value-cols { display: grid; gap: 14px 18px; align-items: start; }
+.place-value-cols.cols-2 { grid-template-columns: 1fr 1fr; }
+.place-value-cols.cols-3 { grid-template-columns: 1fr 1fr 1fr; gap: 14px 12px; }
+.place-value-col { display: flex; flex-direction: column; gap: 12px; }
+.place-value-cols .math-item { font-size: calc(1.35rem * var(--font-scale)); white-space: nowrap; }
+.place-value-cols.cols-3 .blank-box { min-width: 44px; }
+
+/* 6. MODALER, BILDEGALLERI, TOAST & ZOOM */
 .modal-backdrop { position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.75); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
 .modal-content { background-color: #ffffff; color: #1e293b; width: 100%; max-width: 820px; max-height: 85vh; border-radius: 12px; display: flex; flex-direction: column; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35); overflow: hidden; }
 .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background-color: #1e293b; color: #f8fafc; }
 .modal-header h2 { font-size: 1.15rem; }
 .btn-close { background: none; border: none; color: #cbd5e1; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; border-radius: 0 0 12px 12px; }
+.modal-footer .btn { min-width: 96px; }
 
+/* Bildegalleri-modal */
 .modal-slots-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 14px 20px; background-color: #e2e8f0; border-bottom: 1px solid #cbd5e1; }
 .modal-slot-card { background: #ffffff; border: 2px solid #94a3b8; border-radius: 8px; padding: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left; }
 .modal-slot-card.active-slot { border-color: #0284c7; background-color: #f0f9ff; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.25); }
-.modal-slot-card svg, .modal-slot-card img { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
+.modal-slot-card svg, .modal-slot-card img, .modal-slot-card .visual-wrapper img, .modal-slot-card .visual-wrapper svg { width: 44px; height: 44px; object-fit: contain; flex-shrink: 0; }
 .modal-slot-info { display: flex; flex-direction: column; }
 .modal-slot-label { font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: #0284c7; }
 .modal-slot-name { font-size: 0.9rem; font-weight: 600; }
@@ -267,287 +359,28 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .svg-gallery-item { border: 2px solid #cbd5e1; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; background: #fff; }
 .svg-gallery-item:hover { border-color: #0284c7; background-color: #f0f9ff; }
 .svg-gallery-item.active { border-color: #0284c7; background-color: #e0f2fe; }
-.svg-gallery-item svg { width: 85px; height: 85px; }
+.svg-gallery-item svg, .svg-gallery-item img { width: 85px; height: 85px; object-fit: contain; }
 .svg-gallery-item span { font-size: 0.85rem; font-weight: 600; text-align: center; }
-
 .visual-wrapper { display: inline-flex; align-items: center; justify-content: center; }
-.svg-gallery-item img { width: 85px; height: 85px; object-fit: contain; }
-.modal-slot-card .visual-wrapper img, .modal-slot-card .visual-wrapper svg { width: 44px; height: 44px; object-fit: contain; }
 
-.modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; border-radius: 0 0 12px 12px; }
-.modal-footer .btn { min-width: 96px; }
-
-/* Side 2: Modulær fordeling og individuell tekststørrelse */
-.a4-page[data-page="2"] { display: flex; flex-direction: column; min-height: 297mm; }
-.math-slots-container { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; gap: 16px; }
-.math-slots-container .sheet-section { margin-bottom: 0; }
-.sheet-section.task-size-small { font-size: 0.88em; }
-.sheet-section.task-size-medium { font-size: 1em; }
-.sheet-section.task-size-large { font-size: 1.14em; }
-.sheet-section.task-size-xlarge { font-size: 1.28em; }
-
-/* Nabotall og Tallord til tall (3 oppgaver per linje) */
-
-.neighbors-grid, .number-words-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; align-items: center; margin-top: 8px; }
-.neighbor-group { display: inline-flex; align-items: center; }
-.neighbor-box { display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 44px; padding: 0 8px; border: 2px solid #000; margin-left: -2px; font-weight: 600; background-color: #fff; }
-.neighbor-box:first-child { margin-left: 0; }
-.neighbor-box.given { background-color: #f1f5f9; font-weight: 700; }
-
-
-
-/* Les og forstå: 3 bilder per rad med sammenhengende rutenettlinjer (1 eller 2 rader) */
-.les-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 !important; border: 2px solid #000; }
-.les-grid > * { border: none; border-right: 1.5px solid #000; border-bottom: 1.5px solid #000; }
-.les-grid > *:nth-child(3n) { border-right: none; }
-.les-grid > *:nth-last-child(-n + 3) { border-bottom: none; }
-
-/* Minimerbare oppgavekort i venstremenyen */
-.slot-accordion-header { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; padding: 4px 2px; border-radius: 4px; }
-.slot-accordion-header:hover { background-color: rgba(255, 255, 255, 0.06); }
-.slot-accordion-title { font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
-.slot-accordion-summary { font-weight: 400; opacity: 0.8; font-size: 0.82rem; }
-.slot-accordion-body.collapsed { display: none; }
-
-/* Fasit-visning på arket */
-.answer-key-text { color: #b91c1c; font-weight: 700; }
-.blank-box.has-answer { color: #b91c1c; font-weight: 700; }
-.neighbor-box.answer-filled, .seq-cell.answer-filled { color: #b91c1c; font-weight: 700; }
-.vocab-alt-correct { color: #b91c1c; font-weight: 700; text-decoration: underline; }
-.vertical-answer { color: #b91c1c; font-weight: 700; text-align: right; padding-top: 2px; }
-#btn-toggle-answers.active { background-color: #b91c1c; color: #ffffff; border-color: #991b1b; }
-
-/* Fasit: minnetall og låning i oppstilt regning */
-.vertical-problem .v-top-row { padding-top: 0.75em; }
-.vertical-problem .v-digit { position: relative; display: inline-flex; justify-content: center; }
-.vertical-problem .v-hint { position: absolute; top: -0.95em; left: 50%; transform: translateX(-50%); font-size: 0.52em; font-weight: 700; color: #dc2626; line-height: 1; pointer-events: none; }
-.vertical-problem .v-digit.v-crossed::after { content: ""; position: absolute; top: 22%; left: 12%; width: 76%; height: 2px; background-color: #dc2626; transform: translateY(-50%) rotate(-50deg); pointer-events: none; }
-
-/* Bunntekst og belønnings-/egenvurderingsfelt */
-.sheet-footer { margin-top: auto; padding-top: 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
-.sheet-footer .sett-line { font-size: 1rem; white-space: nowrap; }
-.footer-widget { display: flex; align-items: center; gap: 10px; }
-.footer-widget-label { font-size: 0.9rem; color: #1e293b; }
-.footer-faces { display: flex; align-items: center; gap: 8px; }
-.footer-faces svg { width: 28px; height: 28px; stroke: #000; fill: none; stroke-width: 1.8; }
-.footer-star-box { display: flex; align-items: center; gap: 8px; }
-.footer-star-box svg { width: 34px; height: 34px; stroke: #000; fill: none; stroke-width: 1.8; }
-.footer-sticker-box { border: 1.5px dashed #334155; border-radius: 8px; padding: 8px 14px; font-size: 0.8rem; color: #334155; text-align: center; min-width: 130px; }
-
-/* Ramme rundt arket via ::after (påvirker ikke layout eller størrelse på innholdet) */
-.a4-page { position: relative; --theme-primary: #0f172a; --theme-border: #1e293b; --theme-soft: #f1f5f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.a4-page:not(.border-none)::after { content: ""; position: absolute; inset: 5.5mm; pointer-events: none; z-index: 2; border-color: var(--theme-border); }
-.a4-page.border-simple::after { border: 1.5px solid var(--theme-border); }
-.a4-page.border-double::after { border: 4px double var(--theme-border); }
-.a4-page.border-dashed::after { border: 2px dashed var(--theme-border); border-radius: 10px; }
-.a4-page.border-rounded::after { border: 2px solid var(--theme-border); border-radius: 16px; }
-.a4-page[data-page="2"] .math-slots-container { padding-top: 14px; }
-
-/* Fargetemaer for arket (skjerm og utskrift) */
-.a4-page.theme-blue { --theme-primary: #1d4ed8; --theme-border: #2563eb; --theme-soft: #eff6ff; }
-.a4-page.theme-green { --theme-primary: #15803d; --theme-border: #16a34a; --theme-soft: #f0fdf4; }
-.a4-page.theme-orange { --theme-primary: #c2410c; --theme-border: #ea580c; --theme-soft: #fff7ed; }
-.a4-page.theme-red { --theme-primary: #b91c1c; --theme-border: #dc2626; --theme-soft: #fef2f2; }
-.a4-page.theme-purple { --theme-primary: #6d28d9; --theme-border: #7c3aed; --theme-soft: #f5f3ff; }
-
-/* Bruk temafargen på overskrifter, topptekst og oppgaverammer (svarlinjer forblir svarte) */
-.a4-page .sheet-main-title, .a4-page .header-field, .a4-page .section-title, .a4-page .sheet-section h2, .a4-page .sheet-section h3 { color: var(--theme-primary); }
-.a4-page:not(.theme-mono) .section-title, .a4-page:not(.theme-mono) .sheet-section h2, .a4-page:not(.theme-mono) .sheet-section h3 { background-color: var(--theme-soft); padding: 4px 10px; border-radius: 6px; border-left: 4px solid var(--theme-primary); }
-.a4-page .sheet-week-pill { background-color: var(--theme-soft); border-color: var(--theme-border); color: var(--theme-primary); }
-.a4-page .sheet-header, .a4-page .header-field .line-fill, .a4-page table, .a4-page th, .a4-page td, .a4-page .seq-cell, .a4-page .neighbor-box, .a4-page .reading-box, .a4-page .reading-card, .a4-page .word-grid td, .a4-page .chain-grid td { border-color: var(--theme-border); }
-.a4-page .blank-box { border-color: #000 !important; }
-
-/* Partall og oddetall */
-.number-cloud { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px 12px; text-align: center; font-size: calc(1.45rem * var(--font-scale, 1)); font-weight: 600; padding: 12px 0; }
-.number-cloud > div { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; }
-.number-cloud .even-odd-match { color: #dc2626; }
-.number-cloud .even-odd-match::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.2em; height: 2.2em; transform: translate(-50%, -50%); border: 2.5px solid #dc2626; border-radius: 999px; pointer-events: none; box-sizing: border-box; }
-
-/* Partall og oddetall: Tallsky i stor boks */
-.number-cloud-box { position: relative; width: 100%; height: 185px; border: 2px solid #000; border-radius: 10px; background-color: #fff; margin-top: 8px; box-sizing: border-box; overflow: hidden; }
-.number-cloud-box .cloud-scatter-item { position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg)); font-size: calc(1.75rem * var(--font-scale, 1)); font-weight: 600; padding: 4px 8px; user-select: text; line-height: 1; }
-.number-cloud-box .cloud-scatter-item.even-odd-match { color: #dc2626; }
-.number-cloud-box .cloud-scatter-item.even-odd-match::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.1em; height: 2.1em; transform: translate(-50%, -50%); border: 2.5px solid #dc2626; border-radius: 999px; pointer-events: none; box-sizing: border-box; }
-
-.sheet-section.task-size-small .number-cloud-box .cloud-scatter-item { font-size: 1.45rem; }
-.sheet-section.task-size-medium .number-cloud-box .cloud-scatter-item { font-size: 1.75rem; }
-.sheet-section.task-size-large .number-cloud-box .cloud-scatter-item { font-size: 2.05rem; }
-.sheet-section.task-size-xlarge .number-cloud-box .cloud-scatter-item { font-size: 2.35rem; }
-
-/* Tiere og enere med 2 eller 3 kolonner (én per oppgavetype) */
-.place-value-cols { display: grid; gap: 14px 18px; align-items: start; }
-.place-value-cols.cols-2 { grid-template-columns: 1fr 1fr; }
-.place-value-cols.cols-3 { grid-template-columns: 1fr 1fr 1fr; gap: 14px 12px; }
-.place-value-col { display: flex; flex-direction: column; gap: 12px; }
-.place-value-cols .math-item { font-size: calc(1.35rem * var(--font-scale)); white-space: nowrap; }
-.place-value-cols.cols-3 .blank-box { min-width: 44px; }
-
-/* Knapperad med 3 knapper + grønn Ny prøve-knapp */
-.btn-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
-.btn-row-3 .btn { padding: 8px 6px; font-size: 0.84rem; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.btn-success { background-color: #16a34a; color: #fff; border: 1px solid #15803d; }
-.btn-success:hover { background-color: #15803d; }
-
-/* Ny prøve-modal: to kolonner for Norsk og Matematikk */
+/* Ny prøve-modal */
 .new-test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .new-test-col { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .new-test-col h3 { margin: 0 0 2px; font-size: 0.96rem; color: #0f172a; }
 .new-test-col label { display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; font-weight: 600; color: #334155; }
 .new-test-col select { width: 100%; padding: 7px 10px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; background-color: #fff; color: #0f172a; }
+@media (max-width: 600px) { .new-test-grid { grid-template-columns: 1fr; } }
 
-@media (max-width: 600px) {
-  .new-test-grid {
-    grid-template-columns: 1fr;
-  }
-}
+/* Lagrings-toast & Zoom-kontroll */
+.save-toast { position: fixed; bottom: 24px; right: 28px; z-index: 2000; background-color: #dcfce7; color: #166534; border: 1.5px solid #86efac; border-radius: 10px; padding: 11px 18px; font-size: 0.92rem; font-weight: 600; box-shadow: 0 8px 22px rgba(22, 101, 52, 0.16); display: flex; align-items: center; gap: 8px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; }
+.save-toast.show { opacity: 1; transform: translateY(0); }
 
-/* Skriftstørrelser for Ordkjeder og Ordkjeder - ruter */
-.a4-page .task-size-small .ordkjede-box,
-.a4-page .task-size-small .ordkjede-rute-word,
-.a4-page .task-size-small .ordkjede-rute-blank {
-  font-size: 1.3rem !important;
-}
-
-.a4-page .task-size-medium .ordkjede-box,
-.a4-page .task-size-medium .ordkjede-rute-word,
-.a4-page .task-size-medium .ordkjede-rute-blank {
-  font-size: 1.7rem !important;
-}
-
-.a4-page .task-size-large .ordkjede-box,
-.a4-page .task-size-large .ordkjede-rute-word,
-.a4-page .task-size-large .ordkjede-rute-blank {
-  font-size: 2.2rem !important;
-}
-
-.a4-page .task-size-xlarge .ordkjede-box,
-.a4-page .task-size-xlarge .ordkjede-rute-word,
-.a4-page .task-size-xlarge .ordkjede-rute-blank {
-  font-size: 2.75rem !important;
-}
-
-/* Gi rutene mer luft i høyden ved Stor og Ekstra stor skrift */
-.a4-page .task-size-large .ordkjede-box,
-.a4-page .task-size-large .ordkjede-rute-row {
-  min-height: 52px !important;
-}
-
-.a4-page .task-size-xlarge .ordkjede-box,
-.a4-page .task-size-xlarge .ordkjede-rute-row {
-  min-height: 64px !important;
-}
-
-/* Smal knapp under hovedraden i venstremenyen */
-.btn-compact {
-  padding: 5px 10px;
-  font-size: 0.8rem;
-}
-
-/* Svak grønn bekreftelses-popup (toast) ved lagring */
-.save-toast {
-  position: fixed;
-  bottom: 24px;
-  right: 28px;
-  z-index: 2000;
-  background-color: #dcfce7;
-  color: #166534;
-  border: 1.5px solid #86efac;
-  border-radius: 10px;
-  padding: 11px 18px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  box-shadow: 0 8px 22px rgba(22, 101, 52, 0.16);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  opacity: 0;
-  transform: translateY(10px);
-  pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
-}
-
-.save-toast.show {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.btn-indigo {
-  background-color: #4f46e5;
-  color: #ffffff;
-  border: 1px solid #4338ca;
-}
-
-.btn-indigo:hover {
-  background-color: #4338ca;
-}
-
-.btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-/* Flytende zoom-kontroll på høyresiden av arbeidsflaten */
-.zoom-controls {
-  position: fixed;
-  right: 26px;
-  bottom: 24px;
-  z-index: 95;
-  display: inline-flex;
-  align-items: center;
-  background-color: #1e293b;
-  color: #f8fafc;
-  border: 1px solid #334155;
-  border-radius: 999px;
-  padding: 4px;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
-  gap: 2px;
-}
-
-.zoom-btn {
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: #f8fafc;
-  font-size: 1.2rem;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.15s;
-}
-
-.zoom-btn:hover:not(:disabled) {
-  background-color: #334155;
-}
-
-.zoom-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.zoom-level-btn {
-  border: none;
-  background: transparent;
-  color: #e2e8f0;
-  font-size: 0.84rem;
-  font-weight: 700;
-  min-width: 54px;
-  padding: 6px 8px;
-  border-radius: 999px;
-  cursor: pointer;
-  text-align: center;
-  transition: background-color 0.15s;
-}
-
-.zoom-level-btn:hover {
-  background-color: #334155;
-  color: #ffffff;
-}
+.zoom-controls { position: fixed; right: 26px; bottom: 24px; z-index: 95; display: inline-flex; align-items: center; background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 999px; padding: 4px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25); gap: 2px; }
+.zoom-btn { width: 32px; height: 32px; border: none; border-radius: 999px; background: transparent; color: #f8fafc; font-size: 1.2rem; font-weight: 700; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background-color 0.15s; }
+.zoom-btn:hover:not(:disabled) { background-color: #334155; }
+.zoom-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.zoom-level-btn { border: none; background: transparent; color: #e2e8f0; font-size: 0.84rem; font-weight: 700; min-width: 54px; padding: 6px 8px; border-radius: 999px; cursor: pointer; text-align: center; transition: background-color 0.15s; }
+.zoom-level-btn:hover { background-color: #334155; color: #ffffff; }
 
 /* 7. UTSKRIFTSREGLER */
 @page { size: A4; margin: 0; }
@@ -557,7 +390,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
   .workspace { margin-left: 0; width: 100%; height: auto; overflow: visible; padding: 0; }
   .sheet-scroll-area { overflow: visible; padding: 0; }
   #sheet-container { gap: 0; zoom: 1 !important; }
-  .a4-page { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 8mm 17mm 8.5mm 17mm; page-break-after: always; }
+  .a4-page { box-shadow: none; margin: 0; width: 210mm; min-height: 297mm; padding: 8mm 17mm 9.5mm 17mm; page-break-after: always; }
   .a4-page:last-child { page-break-after: auto; }
-  [contenteditable="true"]:hover, [contenteditable="true"]:focus { background: transparent; box-shadow: none; }
+  .editable-num, [contenteditable="true"]:hover, [contenteditable="true"]:focus { background: transparent !important; box-shadow: none !important; }
 }

@@ -381,11 +381,50 @@ function prepareVocabItem(rawItem) {
   let openNorskSlotIdx = 0;
   let openMathSlotIdx = 0;
 
+
+function scrollSheetToTask(subject, slotIdx) {
+    // Bytt til riktig fane/side hvis brukeren klikker på en oppgave på den andre siden
+    if (typeof activeSheetTab !== "undefined" && activeSheetTab !== subject) {
+      activeSheetTab = subject;
+      if (typeof renderAll === "function") {
+        renderAll();
+      } else if (typeof renderSheet === "function") {
+        renderSheet();
+      }
+    }
+
+    requestAnimationFrame(() => {
+      const scrollArea = document.querySelector(".sheet-scroll-area");
+      const pages = document.querySelectorAll("#sheet-container .a4-page");
+      if (!scrollArea || !pages.length) return;
+
+      // Finn riktig ark (Side 1 = første ark, Side 2 = andre ark dersom begge vises samtidig)
+      const targetPage = subject === "math" && pages.length > 1 ? pages[1] : pages[0];
+      if (!targetPage) return;
+
+      // Finn oppgaveseksjonen som tilsvarer Oppgave 1, 2 eller 3 (hopp over evt. "none"-plasser)
+      const slots = subject === "math" ? currentTest.mathSlots : currentTest.slots;
+      let visibleIndex = 0;
+      for (let i = 0; i < slotIdx; i++) {
+        if (slots[i] && slots[i].type !== "none") visibleIndex++;
+      }
+
+      const sections = targetPage.querySelectorAll(".slots-container > .sheet-section, .sheet-section");
+      const targetSection = sections[visibleIndex];
+
+      if (targetSection) {
+        targetSection.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        targetPage.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  }
+
   function setupSlotAccordions() {
     [
-      { prefix: "slot", getOpen: () => openNorskSlotIdx, setOpen: (i) => (openNorskSlotIdx = i) },
-      { prefix: "math-slot", getOpen: () => openMathSlotIdx, setOpen: (i) => (openMathSlotIdx = i) }
-    ].forEach(({ prefix, getOpen, setOpen }) => {
+      { prefix: "slot", subject: "norsk", getOpen: () => openNorskSlotIdx, setOpen: (i) => (openNorskSlotIdx = i) },
+      { prefix: "math-slot", subject: "math", getOpen: () => openMathSlotIdx, setOpen: (i) => (openMathSlotIdx = i) }
+    ].forEach(({ prefix, subject, getOpen, setOpen }) => {
       for (let idx = 0; idx < 3; idx++) {
         const typeSelect = document.getElementById(`${prefix}-type-${idx}`);
         const controlsDiv = document.getElementById(`${prefix}-controls-${idx}`);
@@ -404,8 +443,16 @@ function prepareVocabItem(rawItem) {
           label.addEventListener("click", (e) => {
             e.preventDefault();
             const isCurrentlyOpen = getOpen() === idx;
-            setOpen(isCurrentlyOpen ? -1 : idx);
-            updateSlotAccordionStates(prefix, getOpen());
+            const nextOpen = isCurrentlyOpen ? -1 : idx;
+            setOpen(nextOpen);
+            updateSlotAccordionStates(prefix, nextOpen);
+
+            if (nextOpen === idx) {
+              requestAnimationFrame(() => {
+                card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              });
+              scrollSheetToTask(subject, idx);
+            }
           });
         }
       }
@@ -1156,40 +1203,121 @@ if (type === "place_value") {
 if (type === "sequences") {
       const count = existingSlot?.count || 3;
       const cellCount = Math.min(8, Math.max(4, Number(existingSlot?.cellCount) || 6));
+      const direction = ["asc", "desc", "both"].includes(existingSlot?.direction) ? existingSlot.direction : "both";
       const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 1;
       const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal + (cellCount - 1), Number(existingSlot.maxNum)) : 50;
 
-      const kept = prevItems
-        .map((seq) => {
-          if (!Array.isArray(seq) || seq.length < 2) return null;
-          const start = seq[0];
-          const step = seq[1] - seq[0];
-          const end = start + step * (cellCount - 1);
-          if (start < minVal || end > maxVal) return null;
-          return Array.from({ length: cellCount }, (_, idx) => start + step * idx);
-        })
-        .filter(Boolean)
-        .slice(0, count);
+      // Generer varierte ruteplasseringer (minst 2 tall vises slik at mønsteret er entydig)
+      const pickGivenIndices = (len) => {
+        const patterns = [
+          [0, 1],                 // De to første rutene (f.eks. 12, 15, __, __)
+          [0, 2],                 // 1. og 3. rute (f.eks. 12, __, 18, __)
+          [1, 2],                 // 2. og 3. rute (f.eks. __, 15, 18, __)
+          [1, 3],                 // 2. og 4. rute (f.eks. __, 15, __, 21)
+          [len - 3, len - 1],     // Nest-nest-siste og siste (f.eks. __, __, 18, __, 24)
+          [len - 2, len - 1]      // De to siste rutene (f.eks. __, __, 21, 24)
+        ].filter((arr) => arr.every((idx) => idx >= 0 && idx < len));
+
+        // Ved 7–8 ruter kan vi også bruke 3 synlige tall spredt utover
+        if (len >= 7) {
+          patterns.push([0, 2, 5], [1, 3, len - 1], [0, 3, len - 2]);
+        }
+        return patterns[randInt(0, patterns.length - 1)];
+      };
+
+      const existingGivenMap = !forceNew && Array.isArray(existingSlot?.givenMap) ? existingSlot.givenMap : [];
+      const kept = [];
+      const keptGiven = [];
+
+      prevItems.forEach((seq, idx) => {
+        if (kept.length >= count || !Array.isArray(seq) || seq.length < 2) return;
+        const start = seq[0];
+        const step = seq[1] - seq[0];
+        if (step === 0) return;
+        if (direction === "asc" && step < 0) return;
+        if (direction === "desc" && step > 0) return;
+
+        const end = start + step * (cellCount - 1);
+        const low = Math.min(start, end);
+        const high = Math.max(start, end);
+        if (low < minVal || high > maxVal) return;
+
+        kept.push(Array.from({ length: cellCount }, (_, i) => start + step * i));
+        const prevG = existingGivenMap[idx];
+        keptGiven.push(
+          Array.isArray(prevG) && prevG.length >= 2 && prevG.every((g) => g >= 0 && g < cellCount)
+            ? prevG
+            : pickGivenIndices(cellCount)
+        );
+      });
 
       const needed = count - kept.length;
-      const steps = [2, 5, 10, 1];
-      const extra = Array.from({ length: needed }, (_, i) => {
-        const preferredStep = steps[(kept.length + i) % steps.length];
-        const validSteps = [preferredStep, 10, 5, 2, 1].filter((s) => minVal + s * (cellCount - 1) <= maxVal);
-        const step = validSteps.length ? validSteps[0] : 1;
-        const maxStart = Math.max(minVal, maxVal - step * (cellCount - 1));
-        const start = randInt(minVal, maxStart);
-        return Array.from({ length: cellCount }, (_, idx) => start + step * idx);
-      });
+      const span = maxVal - minVal;
+
+      // Utvidet bank med både stigende og synkende steglengder
+      const ascSteps = [1, 2, 3, 4, 5, 10];
+      const descSteps = [-1, -2, -3, -4, -5, -10];
+      if (span >= 40) {
+        ascSteps.push(20, 25);
+        descSteps.push(-20, -25);
+      }
+      if (span >= 150) {
+        ascSteps.push(50, 100);
+        descSteps.push(-50, -100);
+      }
+
+      let candidateSteps;
+      if (direction === "asc") {
+        candidateSteps = ascSteps;
+      } else if (direction === "desc") {
+        candidateSteps = descSteps;
+      } else {
+        // Blander stigende og synkende slik at "begge deler" gir god variasjon
+        candidateSteps = [];
+        const maxLen = Math.max(ascSteps.length, descSteps.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (i < ascSteps.length) candidateSteps.push(ascSteps[i]);
+          if (i < descSteps.length) candidateSteps.push(descSteps[i]);
+        }
+      }
+
+      const validSteps = candidateSteps.filter((s) => Math.abs(s) * (cellCount - 1) <= span);
+      const fallbackStep = direction === "desc" ? -1 : 1;
+      const stepPool = validSteps.length ? validSteps : [fallbackStep];
+
+      // Stokk steglengdene slik at man får god blanding uten å gjenta samme steg med en gang
+      const shuffledSteps = [...stepPool];
+      for (let i = shuffledSteps.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffledSteps[i], shuffledSteps[j]] = [shuffledSteps[j], shuffledSteps[i]];
+      }
+
+      const extra = [];
+      const extraGiven = [];
+
+      for (let i = 0; i < needed; i++) {
+        const step = shuffledSteps[i % shuffledSteps.length];
+        let start;
+        if (step > 0) {
+          const maxStart = maxVal - step * (cellCount - 1);
+          start = randInt(minVal, Math.max(minVal, maxStart));
+        } else {
+          const minStart = minVal + Math.abs(step) * (cellCount - 1);
+          start = randInt(Math.min(maxVal, minStart), maxVal);
+        }
+        extra.push(Array.from({ length: cellCount }, (_, idx) => start + step * idx));
+        extraGiven.push(pickGivenIndices(cellCount));
+      }
 
       return {
         type: "sequences",
         count,
         cellCount,
+        direction,
         minNum: minVal,
         maxNum: maxVal,
         items: [...kept, ...extra],
-        givenMap: forceNew ? null : (existingSlot?.givenMap || null),
+        givenMap: [...keptGiven, ...extraGiven],
         fontSize: existingSlot?.fontSize || "medium"
       };
     }
@@ -1612,6 +1740,7 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
 
 } else if (slot.type === "sequences") {
         const cCount = slot.cellCount || 6;
+        const dir = slot.direction || "both";
         extraControls = `
           <div class="inline-control">
             <label>Antall ruter per rekke:</label>
@@ -1619,6 +1748,14 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
               ${[4, 5, 6, 7, 8]
                 .map((n) => `<option value="${n}" ${cCount === n ? "selected" : ""}>${n} ruter</option>`)
                 .join("")}
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Rekkefølge:</label>
+            <select data-maction="seq-direction" data-mslot="${idx}">
+              <option value="both" ${dir === "both" ? "selected" : ""}>Begge deler (stigende og synkende)</option>
+              <option value="asc" ${dir === "asc" ? "selected" : ""}>Stigende rekkefølge (+)</option>
+              <option value="desc" ${dir === "desc" ? "selected" : ""}>Synkende rekkefølge (−)</option>
             </select>
           </div>
         `;
@@ -1662,6 +1799,8 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
     if (!maction) return;
     const idx = Number(e.target.dataset.mslot);
     const slot = currentTest.mathSlots[idx];
+
+
 
 if (maction === "even-odd-target") {
       slot.target = e.target.value;
@@ -1768,6 +1907,20 @@ if (maction === "eq-opmode") {
     if (!maction) return;
     const idx = Number(e.target.dataset.mslot);
     const slot = currentTest.mathSlots[idx];
+
+if (maction === "seq-cells") {
+      slot.cellCount = Math.min(8, Math.max(4, Number(e.target.value) || 5));
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "seq-direction") {
+      slot.direction = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
 
 if (maction === "regen-math-slot") {
       currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, { ...slot, forceNew: true });
@@ -1990,9 +2143,9 @@ if (slot.type === "forsta_ord") {
         })
         .join("");
 
-      return `
+return `
         <div class="sheet-section${taskSizeClass}">
-          <div class="section-title" contenteditable="true">Å forstå ord. (Sett strek under ordet som betyr det samme)</div>
+          <div class="section-title" contenteditable="true">Å forstå ord (sett strek under det som betyr det samme).</div>
           <div class="vocab-list">${rows}</div>
         </div>
       `;
@@ -2691,6 +2844,7 @@ function renderSheetBodyOnly() {
     const borderClass = `border-${currentTest.pageBorder || "none"}`;
     const page1Classes = `a4-page fit-one-page ${themeClass} ${borderClass} font-${currentTest.font || "trykkskrift"} size-${currentTest.fontSize || "medium"}`;
     const page2Classes = `a4-page ${themeClass} ${borderClass} font-${currentTest.mathFont || currentTest.font || "trykkskrift"} size-${currentTest.mathFontSize || currentTest.fontSize || "medium"}`;
+    const watermarkHTML = `<div class="page-watermark"><img src="bilder/logo.png" alt=""><span>Ukeslutt - Hånes skole</span></div>`;
 
     let html = `
       <div class="${page1Classes}" data-page="1">
@@ -2710,15 +2864,17 @@ function renderSheetBodyOnly() {
             ${slotsHTML}
           </div>
         </div>
+        ${watermarkHTML}
       </div>
     `;
 
-if (currentTest.showPage2) {
+    if (currentTest.showPage2) {
       html += `
         <div class="${page2Classes}" data-page="2">
           ${showAnswers ? `<div class="math-fasit-header"><span class="fasit-badge">FASIT</span></div>` : ""}
           <div class="math-slots-container">${renderMathContent()}</div>
           ${renderFooterHTML(currentTest.footerStyle)}
+          ${watermarkHTML}
         </div>
       `;
     }
