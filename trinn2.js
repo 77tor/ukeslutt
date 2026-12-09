@@ -179,5 +179,61 @@ window.TRINN_DATA["2"] = {
     { ord: "Trøste", alternativer: ["gjøre noen glad igjen", "skremme noen", "erte noen"] },
     { ord: "Takknemlig", alternativer: ["glad for å ha fått hjelp", "sur og misfornøyd", "trøtt og lei"] },
     { ord: "Mestre", alternativer: ["klare noe godt", "gi opp med en gang", "glemme hvordan man gjør det"] }
+  ],
+
+// 5b. Begrepsplan (Nyborgs analysebegreper — første alternativ er alltid fasit!)
+  begrepsplanBank: [
+    // Form
+    { ord: "Kvadrat", alternativer: ["firkant med fire like lange sider", "rund form som en ball", "trekant med tre spisser"] },
+    { ord: "Rektangel", alternativer: ["avlang firkant", "sirkel uten hjørner", "trekant"] },
+    { ord: "Kule", alternativer: ["rund romfigur som en ball", "flat firkant", "spiss trekant"] },
+    { ord: "Sylinder", alternativer: ["rund som en boks eller rør", "flat som et ark", "firkantet som en terning"] },
+    { ord: "Buet", alternativer: ["formet som en bue", "helt rett som en linjal", "spiss i alle hjørner"] },
+    { ord: "Rettlinjet", alternativer: ["laget av rette streker", "rund og svingete", "bølgete som havet"] },
+
+    // Stilling
+    { ord: "Vannrett", alternativer: ["ligger flatt som havflaten", "står rett opp som en flaggstang", "heller på skrå"] },
+    { ord: "Loddrett", alternativer: ["står rett opp og ned", "ligger flatt bortover", "snurrer rundt i ring"] },
+    { ord: "Skrå", alternativer: ["heller til den ene siden", "ligger helt vannrett", "står helt rett opp"] },
+
+    // Mønster
+    { ord: "Ensfarget", alternativer: ["bare én farge uten mønster", "full av prikker og striper", "mange ulike farger"] },
+    { ord: "Prikket", alternativer: ["mønster med små runde flekker", "mønster med rette streker", "mønster med blomster"] },
+    { ord: "Rutet", alternativer: ["mønster med mange firkanter", "helt uten mønster", "mønster med sirkler"] },
+
+    // Overflate
+    { ord: "Ru", alternativer: ["grov og ujevn å ta på", "helt glatt som et speil", "myk som bomull"] },
+    { ord: "Glatt", alternativer: ["jevn og slett å ta på", "knudrete og skarp", "hårete og bløt"] },
+    { ord: "Blank", alternativer: ["skinner og speiler lyset", "helt matt uten glans", "grov som sandpapir"] },
+    { ord: "Matt", alternativer: ["uten glans eller skinn", "skinner som gull", "gjennomsiktig som glass"] },
+    { ord: "Ujevn", alternativer: ["humpete og ikke flat", "helt slett og rett", "myk og bøyelig"] },
+
+    // Plass & Retning
+    { ord: "Mellom", alternativer: ["midt imellom to ting", "helt bakerst i rekka", "oppå toppen"] },
+    { ord: "Foran", alternativer: ["på forsiden eller først", "bak ryggen", "under bakken"] },
+    { ord: "Oppover", alternativer: ["i retning opp mot toppen", "ned mot bakken", "bortover til siden"] },
+
+    // Stoff & Funksjon
+    { ord: "Metall", alternativer: ["hardt stoff som jern og sølv", "stoff som kommer fra trær", "mykt stoff i klær"] },
+    { ord: "Funksjon", alternativer: ["hva noe brukes til", "hvilken farge noe har", "hvor tungt noe er"] },
+
+    // Temperatur
+    { ord: "Lunken", alternativer: ["litt varm, verken kald eller het", "iskald som snø", "kokende varm"] },
+    { ord: "Kjølig", alternativer: ["litt kald", "veldig varm", "kokvarm"] },
+    { ord: "Temperatur", alternativer: ["hvor varmt eller kaldt noe er", "hvor fort noe beveger seg", "hvor mange det er"] },
+
+    // Farge, Størrelse, Antall, Vekt & Tid
+    { ord: "Nyanse", alternativer: ["ulik tone av samme farge", "en helt ny form", "en høy lyd"] },
+    { ord: "Størrelse", alternativer: ["hvor stort eller lite noe er", "hvilken lukt noe har", "hva noe smaker"] },
+    { ord: "Antall", alternativer: ["hvor mange det er av noe", "hvor tungt noe veier", "hvilken retning noe går"] },
+    { ord: "Vekt", alternativer: ["hvor tungt eller lett noe er", "hvor langt noe er", "hvilken form noe har"] },
+    { ord: "Døgn", alternativer: ["en hel dag og natt (24 timer)", "bare en liten time", "en hel årstid"] },
+    { ord: "Årstid", alternativer: ["vinter, vår, sommer eller høst", "mandag, tirsdag og onsdag", "morgen, middag og kveld"] },
+
+    // Bevegelse, Forandring & Verdi
+    { ord: "Økende fart", alternativer: ["det går fortere og fortere", "det stopper helt opp", "det går saktere og saktere"] },
+    { ord: "Avtagende fart", alternativer: ["det går saktere og saktere", "det går fortere og fortere", "det står helt stille"] },
+    { ord: "Forandring", alternativer: ["at noe blir annerledes enn før", "at alt er helt likt som før", "at noe ligger helt i ro"] },
+    { ord: "Affeksjonsverdi", alternativer: ["verdi fordi man er glad i tingen", "hvor mange kroner noe koster", "om et svar er rett eller galt"] }
   ]
 };

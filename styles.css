@@ -362,6 +362,13 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .svg-gallery-item span { font-size: 0.85rem; font-weight: 600; text-align: center; }
 .visual-wrapper { display: inline-flex; align-items: center; justify-content: center; }
 
+.vocab-pick-row { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+.vocab-pick-row:hover { border-color: #0284c7; background-color: #f8fafc; }
+.vocab-pick-row.is-selected { border-color: #0284c7; background-color: #f0f9ff; }
+.vocab-pick-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: #0284c7; flex-shrink: 0; }
+.vocab-pick-info { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }
+.vocab-pick-info span { font-size: 0.82rem; color: #475569; }
+
 /* Ny prøve-modal */
 .new-test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .new-test-col { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }

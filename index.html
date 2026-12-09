@@ -292,6 +292,31 @@
     </div>
   </div>
 
+<!-- MODAL FOR Å VELGE ORD OG BEGREPER -->
+  <div id="vocab-modal" class="modal-backdrop hidden no-print">
+    <div class="modal-content" style="max-width: 680px; width: 94%; overflow: hidden;">
+      <div class="modal-header" style="padding: 16px 22px;">
+        <h2 id="vocab-modal-title" style="margin: 0; font-size: 1.15rem;">Velg ord og begreper</h2>
+        <button type="button" id="btn-close-vocab-modal" class="btn-close" aria-label="Lukk">&times;</button>
+      </div>
+
+      <div class="modal-search" style="display:flex; gap:10px; align-items:center;">
+        <input type="text" id="vocab-search-input" placeholder="🔍 Søk etter ord eller forklaring..." />
+        <span id="vocab-selected-count" style="white-space:nowrap; font-size:0.88rem; font-weight:700; color:#0284c7;">Valgt: 0</span>
+      </div>
+
+      <div id="vocab-checklist" style="padding: 16px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-height: 55vh;"></div>
+
+      <div class="modal-footer" style="padding: 12px 22px; display: flex; justify-content: space-between; align-items: center;">
+        <button type="button" id="btn-clear-vocab" class="btn btn-secondary">Fjern alle valg</button>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" id="btn-cancel-vocab-modal" class="btn btn-secondary">Avbryt</button>
+          <button type="button" id="btn-ok-vocab-modal" class="btn btn-primary">OK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Last inn bildebibliotek og trinn-filer først, deretter hovedapplikasjonen -->
 
   <script src="test/2H/2_uke_41.js"></script>

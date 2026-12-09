@@ -9,7 +9,8 @@ const TASK_TYPES = [
     { id: "les_forsta", label: "Les og forstå (3 bilder/figurer)" },
     { id: "les_skriv", label: "Les og skriv (Luketekst 3–6 luker)" },
     { id: "les_los", label: "Les og løs (Tekst + 3–6 spm)" },
-    { id: "forsta_ord", label: "Å forstå ord (Ord og begreper)" }
+    { id: "forsta_ord", label: "Å forstå ord (Ord og begreper)" },
+    { id: "forsta_ord_begrep", label: "Å forstå ord (begrepsplan)" }
   ];
 
 const MATH_TASK_TYPES = [
@@ -367,10 +368,11 @@ function prepareVocabItem(rawItem) {
       };
     }
 
-    if (type === "forsta_ord") {
-      const picked = shuffle(data.ordforstaelseBank).slice(0, 4);
+if (type === "forsta_ord" || type === "forsta_ord_begrep") {
+      const bank = type === "forsta_ord_begrep" ? (data.begrepsplanBank || data.ordforstaelseBank) : data.ordforstaelseBank;
+      const picked = shuffle(bank).slice(0, 4);
       return {
-        type: "forsta_ord",
+        type,
         count: 4,
         items: picked.map(prepareVocabItem),
         fontSize: "medium"
@@ -621,14 +623,15 @@ function scrollSheetToTask(subject, slotIdx) {
           ${sizeControls}
           <button type="button" class="btn btn-secondary" data-action="regen-les-los" data-slot="${idx}">🎲 Ny tekst & spørsmål</button>
         `;
-      } else if (slot.type === "forsta_ord") {
+} else if (slot.type === "forsta_ord" || slot.type === "forsta_ord_begrep") {
         controlsDiv.innerHTML = `
           <div class="inline-control">
             <label>Antall begreper (2–10):</label>
             <input type="number" min="2" max="10" value="${slot.count || 4}" data-action="vocab-count" data-slot="${idx}" />
           </div>
           ${sizeControls}
-          <button type="button" class="btn btn-secondary" data-action="regen-vocab" data-slot="${idx}">🎲 Nye ord & begreper</button>
+          <button type="button" class="btn btn-secondary" data-action="open-vocab-modal" data-slot="${idx}">📋 Velg ord/begreper</button>
+          <button type="button" class="btn btn-secondary" data-action="regen-vocab" data-slot="${idx}">🎲 Nye tilfeldige</button>
         `;
       }
 
@@ -762,8 +765,9 @@ function scrollSheetToTask(subject, slotIdx) {
       slot.questions = slot.questions.slice(0, val);
       slot.questionCount = val;
       renderSheet();
-    } else if (action === "vocab-count") {
-      const bank = getGradeData().ordforstaelseBank;
+} else if (action === "vocab-count") {
+      const data = getGradeData();
+      const bank = slot.type === "forsta_ord_begrep" ? (data.begrepsplanBank || data.ordforstaelseBank) : data.ordforstaelseBank;
       while (slot.items.length < val) {
         slot.items.push(prepareVocabItem(bank[slot.items.length % bank.length]));
       }
@@ -798,8 +802,12 @@ document.querySelector(".sidebar").addEventListener("click", (e) => {
       slot.passage = sample.tekst;
       slot.questions = sample.sporsmal.slice(0, slot.questionCount);
       renderSheet();
+    } else if (action === "open-vocab-modal") {
+      openVocabModal(idx);
     } else if (action === "regen-vocab") {
-      slot.items = shuffle(getGradeData().ordforstaelseBank).slice(0, slot.count).map(prepareVocabItem);
+      const data = getGradeData();
+      const bank = slot.type === "forsta_ord_begrep" ? (data.begrepsplanBank || data.ordforstaelseBank) : data.ordforstaelseBank;
+      slot.items = shuffle(bank).slice(0, slot.count).map(prepareVocabItem);
       renderSheet();
     }
   });
@@ -2068,16 +2076,79 @@ if (slot.type === "ordkjeder") {
       `;
     }
 
-    if (slot.type === "les_skriv") {
-      // Hent ut alle ord inne i [klammer] og gjør dem om til luker + ordbank
+if (slot.type === "les_skriv") {
+      const targetCount = slot.blankCount || 5;
+
+      // 1. Del opp teksten i biter (enten [lukeord] eller vanlig tekst)
+      const tokens = [];
+      const regex = /\[([^\]]+)\]/g;
+      let lastIdx = 0;
+      let match;
+
+      while ((match = regex.exec(slot.rawText)) !== null) {
+        if (match.index > lastIdx) {
+          tokens.push({ isBracketed: false, text: slot.rawText.slice(lastIdx, match.index) });
+        }
+        tokens.push({ isBracketed: true, text: match[1] });
+        lastIdx = regex.lastIndex;
+      }
+      if (lastIdx < slot.rawText.length) {
+        tokens.push({ isBracketed: false, text: slot.rawText.slice(lastIdx) });
+      }
+
+      // 2. Tell hvor mange [klammer] teksten har fra før
+      const bracketedIndices = tokens
+        .map((t, i) => (t.isBracketed ? i : -1))
+        .filter((i) => i !== -1);
+
+      const activeBracketSet = new Set(bracketedIndices.slice(0, targetCount));
+
+      // 3. Hvis brukeren ønsker FLERE luker enn det finnes [klammer] i teksten, finn ekstra ord (minst 3 bokstaver)
+      const extraWordsMap = new Map();
+      let neededExtra = targetCount - activeBracketSet.size;
+
+      if (neededExtra > 0) {
+        tokens.forEach((t, tIdx) => {
+          if (t.isBracketed || neededExtra <= 0) return;
+          const parts = t.text.split(/(\s+|[.,!?;:"'()]+)/);
+          const chosenPartIndices = new Set();
+          parts.forEach((part, pIdx) => {
+            if (neededExtra > 0 && /^[a-zA-ZæøåÆØÅ]{3,}$/.test(part)) {
+              chosenPartIndices.add(pIdx);
+              neededExtra--;
+            }
+          });
+          if (chosenPartIndices.size > 0) {
+            extraWordsMap.set(tIdx, { parts, chosenPartIndices });
+          }
+        });
+      }
+
+      // 4. Bygg ferdig HTML og ordbank ut fra ønsket antall luker
       const extractedWords = [];
-      const renderedPassage = slot.rawText.replace(/\[([^\]]+)\]/g, (_, word) => {
+      const makeBlankHTML = (word) => {
         extractedWords.push(word);
         if (showAnswers) {
           return `<span class="cloze-blank answer-key-text" style="display:inline-flex;align-items:center;justify-content:center;padding:0 6px;">${word}</span>`;
         }
         return `<span class="cloze-blank"></span>`;
-      });
+      };
+
+      const renderedPassage = tokens
+        .map((t, tIdx) => {
+          if (t.isBracketed) {
+            return activeBracketSet.has(tIdx) ? makeBlankHTML(t.text) : t.text;
+          }
+          if (extraWordsMap.has(tIdx)) {
+            const { parts, chosenPartIndices } = extraWordsMap.get(tIdx);
+            return parts
+              .map((part, pIdx) => (chosenPartIndices.has(pIdx) ? makeBlankHTML(part) : part))
+              .join("");
+          }
+          return t.text;
+        })
+        .join("");
+
       const shuffledBank = shuffle(extractedWords);
 
       return `
@@ -2116,7 +2187,7 @@ if (slot.type === "ordkjeder") {
       `;
     }
 
-if (slot.type === "forsta_ord") {
+if (slot.type === "forsta_ord" || slot.type === "forsta_ord_begrep") {
       const rows = slot.items
         .map((row, i) => {
           // Hvis raden ikke allerede har en lagret fasit (f.eks. fra gammel lagret prøve),
@@ -3876,7 +3947,138 @@ const newTestModal = document.getElementById("new-test-modal");
     const hasSheet = Boolean(sheetContainer.querySelector(".a4-page"));
     zoomControls?.classList.toggle("hidden", !hasSheet);
   };
+
   new MutationObserver(syncZoomVisibility).observe(sheetContainer, { childList: true });
+
+
+// --- MODAL FOR VALG AV ORD OG BEGREPER ---
+  const vocabModal = document.getElementById("vocab-modal");
+  const vocabChecklist = document.getElementById("vocab-checklist");
+  const vocabSearchInput = document.getElementById("vocab-search-input");
+  const vocabSelectedCount = document.getElementById("vocab-selected-count");
+  let activeVocabSlotIdx = 0;
+  let tempSelectedVocab = new Map();
+
+  function updateVocabCountBadge() {
+    if (vocabSelectedCount) {
+      vocabSelectedCount.textContent = `Valgt: ${tempSelectedVocab.size} (maks 10)`;
+    }
+  }
+
+  function renderVocabChecklist(filterText = "") {
+    const slot = currentTest.slots[activeVocabSlotIdx];
+    const data = getGradeData();
+    const bank = slot?.type === "forsta_ord_begrep" ? (data.begrepsplanBank || data.ordforstaelseBank) : data.ordforstaelseBank;
+    const query = filterText.trim().toLowerCase();
+
+    const combined = [...bank];
+    tempSelectedVocab.forEach((item, key) => {
+      if (!combined.some((b) => b.ord.toLowerCase() === key)) {
+        combined.unshift(item);
+      }
+    });
+
+    const filtered = combined.filter(
+      (item) =>
+        item.ord.toLowerCase().includes(query) ||
+        item.alternativer.some((alt) => alt.toLowerCase().includes(query))
+    );
+
+    vocabChecklist.innerHTML = filtered
+      .map((item) => {
+        const key = item.ord.toLowerCase();
+        const isChecked = tempSelectedVocab.has(key);
+        const fasitText = item.fasit || item.alternativer[0];
+        return `
+          <label class="vocab-pick-row ${isChecked ? "is-selected" : ""}">
+            <input type="checkbox" data-vocab-key="${item.ord.replace(/"/g, "&quot;")}" ${isChecked ? "checked" : ""} />
+            <div class="vocab-pick-info">
+              <strong>${item.ord}</strong>
+              <span>Fasit: ${fasitText}</span>
+            </div>
+          </label>
+        `;
+      })
+      .join("");
+  }
+
+  function openVocabModal(slotIdx) {
+    activeVocabSlotIdx = slotIdx;
+    const slot = currentTest.slots[slotIdx];
+    const titleEl = document.getElementById("vocab-modal-title");
+    if (titleEl) {
+      titleEl.textContent =
+        slot.type === "forsta_ord_begrep"
+          ? "Velg begreper fra begrepsplanen"
+          : "Velg ord til «Å forstå ord»";
+    }
+
+    tempSelectedVocab = new Map();
+    (slot.items || []).forEach((item) => {
+      tempSelectedVocab.set(item.ord.toLowerCase(), deepClone(item));
+    });
+
+    vocabSearchInput.value = "";
+    updateVocabCountBadge();
+    renderVocabChecklist("");
+    vocabModal.classList.remove("hidden");
+  }
+
+  function closeVocabModal() {
+    vocabModal.classList.add("hidden");
+  }
+
+  vocabSearchInput?.addEventListener("input", (e) => {
+    renderVocabChecklist(e.target.value);
+  });
+
+  vocabChecklist?.addEventListener("change", (e) => {
+    const rawOrd = e.target.dataset.vocabKey;
+    if (!rawOrd) return;
+    const key = rawOrd.toLowerCase();
+
+    if (e.target.checked) {
+      if (tempSelectedVocab.size >= 10) {
+        e.target.checked = false;
+        alert("Du kan velge maks 10 begreper per oppgave.");
+        return;
+      }
+      const slot = currentTest.slots[activeVocabSlotIdx];
+      const data = getGradeData();
+      const bank = slot?.type === "forsta_ord_begrep" ? (data.begrepsplanBank || data.ordforstaelseBank) : data.ordforstaelseBank;
+      const found = bank.find((b) => b.ord.toLowerCase() === key);
+      if (found) {
+        tempSelectedVocab.set(key, prepareVocabItem(found));
+      }
+    } else {
+      tempSelectedVocab.delete(key);
+    }
+
+    e.target.closest(".vocab-pick-row")?.classList.toggle("is-selected", e.target.checked);
+    updateVocabCountBadge();
+  });
+
+  document.getElementById("btn-clear-vocab")?.addEventListener("click", () => {
+    tempSelectedVocab.clear();
+    updateVocabCountBadge();
+    renderVocabChecklist(vocabSearchInput.value);
+  });
+
+  document.getElementById("btn-close-vocab-modal")?.addEventListener("click", closeVocabModal);
+  document.getElementById("btn-cancel-vocab-modal")?.addEventListener("click", closeVocabModal);
+
+  document.getElementById("btn-ok-vocab-modal")?.addEventListener("click", () => {
+    if (tempSelectedVocab.size < 2) {
+      alert("Velg minst 2 begreper før du trykker OK.");
+      return;
+    }
+    const slot = currentTest.slots[activeVocabSlotIdx];
+    slot.items = Array.from(tempSelectedVocab.values());
+    slot.count = slot.items.length;
+    closeVocabModal();
+    renderSidebarSlots();
+    renderSheet();
+  });
 
   // Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve
   populateDatabaseDropdown();
