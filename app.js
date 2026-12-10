@@ -43,7 +43,7 @@ const MATH_TASK_TYPES = [
   let currentTest = {
     id: null,
     isCustomSaved: false,
-    grade: "2",
+    grade: "",
     uke: "38",
     tittel: "Uke 38 - Høst",
     slots: [],
@@ -119,18 +119,44 @@ function getFolderTests(grade) {
       .sort((a, b) => Number(a.uke || 0) - Number(b.uke || 0));
   }
 
-  function populateDatabaseDropdown() {
-    const currentGrade = String(currentTest.grade || gradeSelect.value || "2");
-    const saved = getSavedTests().filter((t) => String(t.grade || "2") === currentGrade);
-    const folderTests = getFolderTests(currentGrade);
-    const presets = getGradeData().presets || [];
 
-dbSelect.innerHTML = "";
+
+
+
+
+
+
+
+function updateGradeDependentControls() {
+    const hasGrade = Boolean(gradeSelect && gradeSelect.value);
+    const btnNewBlank = document.getElementById("btn-new-blank");
+    if (dbSelect) dbSelect.disabled = !hasGrade;
+    if (btnNewBlank) btnNewBlank.disabled = !hasGrade;
+  }
+
+  function populateDatabaseDropdown() {
+    const currentGrade = String(gradeSelect?.value || currentTest.grade || "");
+    dbSelect.innerHTML = "";
 
     const placeholderOpt = document.createElement("option");
     placeholderOpt.value = "";
+
+    // Hvis ingen trinn er valgt ennå: vis tydelig melding og deaktiver menyen
+    if (!currentGrade || !window.TRINN_DATA?.[currentGrade]) {
+      placeholderOpt.textContent = "-- Velg trinn først --";
+      dbSelect.appendChild(placeholderOpt);
+      dbSelect.value = "";
+      btnDeleteDb.classList.add("hidden");
+      updateGradeDependentControls();
+      return;
+    }
+
     placeholderOpt.textContent = "-- Velg en prøve --";
     dbSelect.appendChild(placeholderOpt);
+
+    const saved = getSavedTests().filter((t) => String(t.grade || "2") === currentGrade);
+    const folderTests = getFolderTests(currentGrade);
+    const presets = window.TRINN_DATA[currentGrade]?.presets || [];
 
     // 1. Prøver fra test/-mappene delt inn i Høst og Vår
     const hostTests = folderTests.filter((t) => (t.semester || "H").toUpperCase() === "H");
@@ -186,13 +212,14 @@ dbSelect.innerHTML = "";
       dbSelect.appendChild(grpPresets);
     }
 
-if (currentTest.id) {
+    if (currentTest.id) {
       const prefix = currentTest.isFolderTest ? "folder" : (currentTest.isCustomSaved ? "saved" : "preset");
       dbSelect.value = `${prefix}:${currentTest.id}`;
     } else {
       dbSelect.value = "";
     }
     btnDeleteDb.classList.toggle("hidden", !currentTest.isCustomSaved);
+    updateGradeDependentControls();
   }
 
   function migrateLegacyMathSlots(testObj) {
@@ -225,7 +252,7 @@ if (currentTest.id) {
     }
   }
 
-function loadTestFromDropdown(val) {
+  function loadTestFromDropdown(val) {
     if (!val) return;
     const [type, id] = val.split(":");
     let found = null;
@@ -241,7 +268,7 @@ function loadTestFromDropdown(val) {
       const raw = getSavedTests().find((t) => t.id === id);
       if (raw) found = deepClone(raw);
     } else if (type === "preset") {
-      const raw = (getGradeData().presets || []).find((p) => p.id === id);
+      const raw = (getGradeData()?.presets || []).find((p) => p.id === id);
       if (raw) {
         found = deepClone(raw);
         found.isCustomSaved = false;
@@ -254,16 +281,16 @@ function loadTestFromDropdown(val) {
     renderAll();
   }
 
-function syncInputsFromState() {
-  if (gradeSelect && currentTest.grade) {
-    gradeSelect.value = String(currentTest.grade);
+  function syncInputsFromState() {
+    if (gradeSelect && currentTest.grade) {
+      gradeSelect.value = String(currentTest.grade);
+    }
+    weekInput.value = currentTest.uke;
+    titleInput.value = currentTest.tittel;
+    togglePage2.checked = currentTest.showPage2;
+    btnDeleteDb.classList.toggle("hidden", !currentTest.isCustomSaved);
+    updateGradeDependentControls();
   }
-  weekInput.value = currentTest.uke;
-  titleInput.value = currentTest.tittel;
-  togglePage2.checked = currentTest.showPage2;
-  btnDeleteDb.classList.toggle("hidden", !currentTest.isCustomSaved);
-}
-
 
 
 function generateWordChainsAsArrays(count, wordsPerChain, filterOpts = {}) {
@@ -2899,11 +2926,20 @@ function renderTopToolbar() {
 
 function renderWelcomeScreen() {
     if (topToolbar) topToolbar.innerHTML = "";
+    const selectedGrade = gradeSelect?.value;
+    const gradeLabel = selectedGrade
+      ? (window.TRINN_DATA?.[selectedGrade]?.navn || `${selectedGrade}. trinn`)
+      : "";
+
+    const subtitleHTML = !selectedGrade
+      ? `Start med å velge <strong>trinn</strong> i menyen til venstre for å åpne eller lage en prøve.`
+      : `<strong>${gradeLabel}</strong> er valgt. Åpne en prøve fra databasen i menyen til venstre, eller klikk på <strong>«Ny prøve»</strong> for å komme i gang.`;
+
     sheetContainer.innerHTML = `
       <div class="welcome-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:78vh; width:100%; text-align:center; color:#475569; padding:32px;">
         <img src="bilder/startside.png" alt="Ukesluttprøver" style="max-width:340px; width:100%; height:auto; margin-bottom:20px; border-radius:12px;" />
         <h2 style="margin:0 0 8px 0; font-size:1.35rem; color:#1e293b;">Velkommen til ukesluttprøver</h2>
-        <p style="margin:0; font-size:0.95rem; max-width:380px;">Velg en prøve fra databasen i menyen til venstre, eller klikk på <strong>«Ny prøve»</strong> for å komme i gang.</p>
+        <p style="margin:0; font-size:0.95rem; max-width:400px; line-height:1.5;">${subtitleHTML}</p>
       </div>
     `;
   }
@@ -3447,10 +3483,16 @@ function renderAll() {
     });
   }
 
-// Fyll trinn-velgeren automatisk fra window.TRINN_DATA og lytt på trinn-bytte
+// Fyll trinn-velgeren automatisk fra window.TRINN_DATA med "-- Velg trinn --" som standard
   if (gradeSelect && window.TRINN_DATA) {
-    const selectedBefore = gradeSelect.value || currentTest.grade || "2";
     gradeSelect.innerHTML = "";
+
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = "-- Velg trinn --";
+    defaultOpt.selected = true;
+    gradeSelect.appendChild(defaultOpt);
+
     Object.keys(window.TRINN_DATA)
       .sort((a, b) => Number(a) - Number(b))
       .forEach((trinnKey) => {
@@ -3459,8 +3501,9 @@ function renderAll() {
         opt.textContent = window.TRINN_DATA[trinnKey]?.navn || `${trinnKey}. trinn`;
         gradeSelect.appendChild(opt);
       });
-    gradeSelect.value = window.TRINN_DATA[selectedBefore] ? selectedBefore : Object.keys(window.TRINN_DATA)[0];
-    currentTest.grade = gradeSelect.value;
+
+    gradeSelect.value = "";
+    currentTest.grade = "";
   }
 
   gradeSelect?.addEventListener("change", (e) => {
@@ -3473,12 +3516,13 @@ function renderAll() {
     populateDatabaseDropdown();
     renderWelcomeScreen();
     setSaveButtonsEnabled(false);
+    updateGradeDependentControls();
   });
 
   // --- KNAPPER FOR DATABASE, UKE OG UTSKRIFT ---
   dbSelect.addEventListener("change", (e) => loadTestFromDropdown(e.target.value));
 
-const newTestModal = document.getElementById("new-test-modal");
+  const newTestModal = document.getElementById("new-test-modal");
   const newGradeSelect = document.getElementById("new-grade-select");
   const newWeekInput = document.getElementById("new-week-input");
   const newTitleInput = document.getElementById("new-title-input");
@@ -3508,10 +3552,15 @@ const newTestModal = document.getElementById("new-test-modal");
   });
 
   const openNewTestModal = () => {
-    // Hent alle trinn fra venstremenyen og forhåndsvelg aktivt trinn
+    if (!gradeSelect || !gradeSelect.value) return;
+
+    // Hent bare gyldige trinn (ikke "-- Velg trinn --") til modalen
     if (newGradeSelect && gradeSelect) {
-      newGradeSelect.innerHTML = gradeSelect.innerHTML;
-      newGradeSelect.value = String(gradeSelect.value || currentTest.grade || "2");
+      newGradeSelect.innerHTML = Array.from(gradeSelect.options)
+        .filter((opt) => opt.value !== "")
+        .map((opt) => `<option value="${opt.value}">${opt.textContent}</option>`)
+        .join("");
+      newGradeSelect.value = String(gradeSelect.value);
     }
 
     // Tøm uke og tittel slik at brukeren må fylle dem inn aktivt
@@ -3528,7 +3577,8 @@ const newTestModal = document.getElementById("new-test-modal");
       { value: "les_forsta", label: "Les og forstå (3 bilder/figurer)" },
       { value: "les_skriv", label: "Les og skriv (Luketekst 3–6 luker)" },
       { value: "les_los", label: "Les og løs (Tekst + 3–6 spm)" },
-      { value: "forsta_ord", label: "Å forstå ord (Ord og begreper)" }
+      { value: "forsta_ord", label: "Å forstå ord (Ord og begreper)" },
+      { value: "forsta_ord_begrep", label: "Å forstå ord (begrepsplan)" }
     ];
 
     const mathFallback = [
