@@ -35,6 +35,13 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .accordion-item.collapsed .accordion-header:hover { background: #162036; color: #e2e8f0; }
 .accordion-body { padding: 9px 10px 11px 10px; border-top: 1px solid #26334d; border-radius: 0 0 8px 5px; display: flex; flex-direction: column; gap: 8px; background-color: #11192c; }
 .accordion-item.collapsed .accordion-body { display: none; }
+.accordion-item.accordion-disabled {
+  opacity: 0.48;
+}
+.accordion-item.accordion-disabled .accordion-header {
+  cursor: not-allowed;
+}
+
 
 .sidebar .accordion-item:nth-of-type(2) { border-left-color: #64748b; }
 .sidebar .accordion-item:nth-of-type(2):not(.collapsed) { border-color: #475569; border-left-width: 4px; }

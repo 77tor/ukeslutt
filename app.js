@@ -3933,11 +3933,38 @@ function renderAll() {
 
   document.getElementById("btn-print").addEventListener("click", () => window.print());
 
-  // --- TREKKSPILL-MENY (ACCORDION) ---
+// --- TREKKSPILL-MENY (ACCORDION) ---
+  const syncTaskAccordionsState = () => {
+    const hasActiveTest = Boolean(sheetContainer.querySelector(".a4-page"));
+    document.querySelectorAll(".accordion-item").forEach((item) => {
+      const accId = item.dataset.accordion;
+      if (accId === "2" || accId === "3" || accId === "4") {
+        item.classList.toggle("accordion-disabled", !hasActiveTest);
+        const header = item.querySelector(".accordion-header");
+        if (header) header.disabled = !hasActiveTest;
+
+        // Lukk seksjon 2, 3 og 4 automatisk hvis ingen prøve er aktiv
+        if (!hasActiveTest) {
+          item.classList.add("collapsed");
+          const icon = item.querySelector(".accordion-icon");
+          if (icon) icon.textContent = "▶";
+        }
+      }
+    });
+  };
+  new MutationObserver(syncTaskAccordionsState).observe(sheetContainer, { childList: true });
+
   document.querySelectorAll(".accordion-header").forEach((header) => {
     header.addEventListener("click", () => {
       const clickedItem = header.parentElement;
       const accId = clickedItem.dataset.accordion;
+      const hasActiveTest = Boolean(sheetContainer.querySelector(".a4-page"));
+
+      // Sperr åpning av del 2, 3 og 4 før en prøve er åpnet eller opprettet
+      if ((accId === "2" || accId === "3" || accId === "4") && !hasActiveTest) {
+        return;
+      }
+
       const isAlreadyOpen = !clickedItem.classList.contains("collapsed");
 
       document.querySelectorAll(".accordion-item").forEach((item) => {
@@ -3950,12 +3977,12 @@ function renderAll() {
         clickedItem.querySelector(".accordion-icon").textContent = "▼";
       }
 
-      if (accId === "2") {
+      if (accId === "2" && hasActiveTest) {
         activePage = 1;
         renderTopToolbar();
         updateAllowedToolbarOptions();
         document.querySelector('[data-page="1"]')?.scrollIntoView({ behavior: "smooth" });
-      } else if (accId === "3" && currentTest.showPage2) {
+      } else if (accId === "3" && hasActiveTest && currentTest.showPage2) {
         activePage = 2;
         renderTopToolbar();
         document.querySelector('[data-page="2"]')?.scrollIntoView({ behavior: "smooth" });
@@ -4130,8 +4157,9 @@ function renderAll() {
     renderSheet();
   });
 
-  // Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve
+// Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve
   populateDatabaseDropdown();
   renderWelcomeScreen();
   setSaveButtonsEnabled(false);
+  syncTaskAccordionsState();
 });
