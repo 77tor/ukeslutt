@@ -340,10 +340,10 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 /* Tiere og enere (2 eller 3 kolonner) */
 .place-value-cols { display: grid; gap: 14px 18px; align-items: start; }
 .place-value-cols.cols-2 { grid-template-columns: 1fr 1fr; }
-.place-value-cols.cols-3 { grid-template-columns: 1fr 1fr 1fr; gap: 14px 12px; }
+.place-value-cols.cols-3 { grid-template-columns: 1fr 1fr 1fr; gap: 14px 14px; }
 .place-value-col { display: flex; flex-direction: column; gap: 12px; }
 .place-value-cols .math-item { font-size: calc(1.35rem * var(--font-scale)); white-space: nowrap; }
-.place-value-cols.cols-3 .blank-box { min-width: 44px; }
+.place-value-cols.cols-3 .blank-box { min-width: 40px; }
 
 /* 6. MODALER, BILDEGALLERI, TOAST & ZOOM */
 .modal-backdrop { position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.75); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
@@ -398,6 +398,25 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .zoom-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .zoom-level-btn { border: none; background: transparent; color: #e2e8f0; font-size: 0.84rem; font-weight: 700; min-width: 54px; padding: 6px 8px; border-radius: 999px; cursor: pointer; text-align: center; transition: background-color 0.15s; }
 .zoom-level-btn:hover { background-color: #334155; color: #ffffff; }
+
+/* Gjentatt addisjon og Multiplikasjon */
+.math-grid-3col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 16px; }
+.rep-add-cols-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 24px; }
+.rep-add-cols-1 { display: flex; flex-direction: column; gap: 14px; }
+.mult-dot { display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.3em; line-height: 1; transform: translateY(0.12em); padding: 0 2px; }
+
+.sheet-section.rep-mult-task .math-item { font-size: 1.75rem !important; }
+.sheet-section.rep-mult-task.task-size-small .math-item { font-size: 1.45rem !important; }
+.sheet-section.rep-mult-task.task-size-medium .math-item { font-size: 1.75rem !important; }
+.sheet-section.rep-mult-task.task-size-large .math-item { font-size: 2.05rem !important; }
+.sheet-section.rep-mult-task.task-size-xlarge .math-item { font-size: 2.35rem !important; }
+
+.sheet-section.rep-mult-task .blank-box { min-width: 1.8em !important; }
+.sheet-section.rep-mult-task .math-grid-3col .blank-box { min-width: 1.6em !important; }
+.sheet-section.rep-mult-task.task-size-xlarge .math-grid-3col { grid-template-columns: repeat(2, 1fr); }
+
+.math-grid-3col .blank-box { min-width: 44px; }
+.math-grid-3col .math-item { font-size: calc(1.35rem * var(--font-scale)); }
 
 /* 7. UTSKRIFTSREGLER */
 @page { size: A4; margin: 0; }

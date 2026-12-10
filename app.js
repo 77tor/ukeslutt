@@ -19,6 +19,8 @@ const MATH_TASK_TYPES = [
     { id: "equations", label: "Likhetstegn (Finn manglende tall)" },
     { id: "horizontal_add", label: "Addisjon på linje" },
     { id: "horizontal_sub", label: "Subtraksjon på linje" },
+    { id: "repeated_add", label: "Gjentatt addisjon" },
+    { id: "multiplication", label: "Multiplikasjon" },
     { id: "vertical_add", label: "Oppstilt addisjon" },
     { id: "vertical_sub", label: "Oppstilt subtraksjon" },
     { id: "neighbors", label: "Nabotall" },
@@ -31,6 +33,8 @@ const MATH_TASK_TYPES = [
     place_value: "Tiere og enere",
     horizontal_add: "Addisjon",
     horizontal_sub: "Subtraksjon",
+    repeated_add: "Gjentatt addisjon",
+    multiplication: "Multiplikasjon",
     vertical_add: "Oppstilt addisjon",
     vertical_sub: "Oppstilt subtraksjon",
     neighbors: "Nabotall",
@@ -222,32 +226,35 @@ function updateGradeDependentControls() {
     updateGradeDependentControls();
   }
 
-  function migrateLegacyMathSlots(testObj) {
-    if (Array.isArray(testObj.mathSlots) && testObj.mathSlots.length === 3) return;
+function migrateLegacyMathSlots(testObj) {
+    if (Array.isArray(testObj.mathSlots)) {
+      if (testObj.mathSlots.length === 3) {
+        testObj.mathSlots.push(createDefaultMathSlotData("none"));
+      }
+      if (testObj.mathSlots.length === 4) return;
+    }
+
     const legacy = testObj.mathType || "mix";
     if (legacy === "place_value") {
       testObj.mathSlots = [
         createDefaultMathSlotData("place_value"),
         createDefaultMathSlotData("neighbors"),
-        createDefaultMathSlotData("number_words")
+        createDefaultMathSlotData("number_words"),
+        createDefaultMathSlotData("none")
       ];
-    } else if (legacy === "vertical_add") {
+    } else if (legacy === "vertical") {
       testObj.mathSlots = [
-        createDefaultMathSlotData("sequences"),
         createDefaultMathSlotData("vertical_add"),
-        createDefaultMathSlotData("neighbors")
-      ];
-    } else if (legacy === "even_odd") {
-      testObj.mathSlots = [
-        createDefaultMathSlotData("even_odd"),
-        createDefaultMathSlotData("sequences"),
-        createDefaultMathSlotData("place_value")
+        createDefaultMathSlotData("vertical_sub"),
+        createDefaultMathSlotData("equations"),
+        createDefaultMathSlotData("none")
       ];
     } else {
       testObj.mathSlots = [
         createDefaultMathSlotData("place_value"),
         createDefaultMathSlotData("horizontal_add"),
-        createDefaultMathSlotData("neighbors")
+        createDefaultMathSlotData("horizontal_sub"),
+        createDefaultMathSlotData("none")
       ];
     }
   }
@@ -1117,9 +1124,10 @@ if (type === "place_value") {
       };
     }
 
-    if (type === "horizontal_add" || type === "horizontal_sub") {
+if (type === "horizontal_add" || type === "horizontal_sub") {
       const op = type === "horizontal_add" ? "+" : "-";
-      const headingObj = { type, count: existingSlot?.count || 8, minNum, maxNum, regroupping, fontSize: existingSlot?.fontSize || "medium" };
+      const cols = existingSlot?.cols === 2 ? 2 : 3;
+      const headingObj = { type, count: existingSlot?.count || 6, cols, minNum, maxNum, regroupping, fontSize: existingSlot?.fontSize || "medium" };
       const count = headingObj.count;
       const kept = prevItems.filter((eq) => {
         const m = String(eq).match(/(\d+)\s*([+-])\s*(\d+)/);
@@ -1130,6 +1138,86 @@ if (type === "place_value") {
       const needed = count - kept.length;
       const extra = needed > 0 ? generateArithmeticPairs(needed, op, minNum, maxNum, regroupping).map((p) => `${p.a} ${op} ${p.b} =`) : [];
       return { ...headingObj, items: [...kept, ...extra] };
+    }
+
+if (type === "repeated_add") {
+      const count = Math.max(2, Number(existingSlot?.count) || 4);
+      const minVal = existingSlot?.minNum !== undefined ? Math.max(1, Number(existingSlot.minNum)) : 2;
+      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Number(existingSlot.maxNum)) : 10;
+      const minTerms = existingSlot?.minTerms !== undefined ? Math.max(2, Math.min(8, Number(existingSlot.minTerms))) : 2;
+      const maxTerms = existingSlot?.maxTerms !== undefined ? Math.max(minTerms, Math.min(8, Number(existingSlot.maxTerms))) : 3;
+      const includeAnswer = existingSlot?.includeAnswer !== undefined ? Boolean(existingSlot.includeAnswer) : false;
+
+      const kept = prevItems
+        .filter((it) => it && it.num >= minVal && it.num <= maxVal && it.terms >= minTerms && it.terms <= maxTerms)
+        .slice(0, count);
+
+      const needed = count - kept.length;
+      const extra = Array.from({ length: needed }, () => ({
+        num: randInt(minVal, maxVal),
+        terms: randInt(minTerms, maxTerms)
+      }));
+
+      return {
+        type: "repeated_add",
+        count,
+        minNum: minVal,
+        maxNum: maxVal,
+        minTerms,
+        maxTerms,
+        includeAnswer,
+        items: [...kept, ...extra],
+        fontSize: existingSlot?.fontSize || "medium"
+      };
+    }
+
+    if (type === "multiplication") {
+      const count = Math.max(2, Number(existingSlot?.count) || 6);
+      const minVal = existingSlot?.minNum !== undefined ? Math.max(0, Number(existingSlot.minNum)) : 1;
+      const maxVal = existingSlot?.maxNum !== undefined ? Math.max(minVal, Number(existingSlot.maxNum)) : 10;
+      const multMode = ["standard", "missing_first", "missing_second", "missing_any", "mixed"].includes(existingSlot?.multMode)
+        ? existingSlot.multMode
+        : "standard";
+
+      const pickBlankPos = () => {
+        if (multMode === "standard") return 2;
+        if (multMode === "missing_first") return 0;
+        if (multMode === "missing_second") return 1;
+        if (multMode === "missing_any") return randInt(0, 1);
+        return randInt(0, 2);
+      };
+
+      const isBlankOk = (pos) => {
+        if (multMode === "standard") return pos === 2;
+        if (multMode === "missing_first") return pos === 0;
+        if (multMode === "missing_second") return pos === 1;
+        if (multMode === "missing_any") return pos === 0 || pos === 1;
+        return true;
+      };
+
+      const kept = prevItems
+        .filter((it) => it && it.a >= minVal && it.a <= maxVal && it.b >= minVal && it.b <= maxVal && isBlankOk(it.blankPos))
+        .slice(0, count);
+
+      const needed = count - kept.length;
+      const extra = Array.from({ length: needed }, () => {
+        let a = randInt(minVal, maxVal);
+        let b = randInt(minVal, maxVal);
+        const blankPos = pickBlankPos();
+        if (blankPos === 0 && b === 0 && maxVal >= 1) b = randInt(Math.max(1, minVal), maxVal);
+        if (blankPos === 1 && a === 0 && maxVal >= 1) a = randInt(Math.max(1, minVal), maxVal);
+        return { a, b, blankPos };
+      });
+
+      return {
+        type: "multiplication",
+        count,
+        minNum: minVal,
+        maxNum: maxVal,
+        multMode,
+        items: [...kept, ...extra],
+        fontSize: existingSlot?.fontSize || "medium"
+      };
     }
 
     if (type === "equations") {
@@ -1656,10 +1744,12 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
         return;
       }
 
-      const limits = {
+const limits = {
         place_value: [2, 16],
         horizontal_add: [2, 16],
         horizontal_sub: [2, 16],
+        repeated_add: [2, 12],
+        multiplication: [2, 18],
         vertical_add: [2, 16],
         vertical_sub: [2, 16],
         neighbors: [2, 12],
@@ -1670,11 +1760,12 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
       };
       const [minVal, maxVal] = limits[slot.type] || [2, 16];
 
-
       const defaultRanges = {
         place_value: [10, 99],
         horizontal_add: [0, 20],
         horizontal_sub: [0, 20],
+        repeated_add: [2, 10],
+        multiplication: [1, 10],
         vertical_add: [10, 89],
         vertical_sub: [10, 89],
         neighbors: [1, 100],
@@ -1683,15 +1774,28 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
         even_odd: [1, 50],
         equations: [1, 15]
       };
+
       const [defMin, defMax] = defaultRanges[slot.type] || [0, 20];
       const curMin = slot.minNum !== undefined ? slot.minNum : defMin;
       const curMax = slot.maxNum !== undefined ? slot.maxNum : defMax;
 
       let extraControls = "";
 
-      if (ARITHMETIC_TYPES.includes(slot.type)) {
+if (ARITHMETIC_TYPES.includes(slot.type)) {
         const hasCarry = Boolean(slot.regroupping);
+        const isHoriz = slot.type === "horizontal_add" || slot.type === "horizontal_sub";
+        const colsVal = slot.cols === 2 ? 2 : 3;
+
         extraControls = `
+          ${isHoriz ? `
+            <div class="inline-control">
+              <label>Kolonner:</label>
+              <select data-maction="horiz-cols" data-mslot="${idx}">
+                <option value="3" ${colsVal === 3 ? "selected" : ""}>3 kolonner</option>
+                <option value="2" ${colsVal === 2 ? "selected" : ""}>2 kolonner</option>
+              </select>
+            </div>
+          ` : ""}
           <div class="inline-control">
             <label>Tierovergang:</label>
             <select data-maction="math-carry" data-mslot="${idx}">
@@ -1700,7 +1804,7 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
             </select>
           </div>
         `;
-} else if (slot.type === "place_value") {
+      } else if (slot.type === "place_value") {
         const pvModes = Array.isArray(slot.pvModes) && slot.pvModes.length > 0 ? slot.pvModes : ["tens", "ones"];
         extraControls = `
           <div style="width:100%; display:flex; flex-direction:column; gap:4px; margin-top:2px;">
@@ -1739,6 +1843,7 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
             </select>
           </div>
         `;
+
 } else if (slot.type === "equations") {
   const mode = slot.opMode || "mixed";
   extraControls = `
@@ -1751,7 +1856,43 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
       </select>
     </div>
   `;
-      } else if (slot.type === "neighbors") {
+} else if (slot.type === "repeated_add") {
+  const minT = slot.minTerms || 2;
+  const maxT = slot.maxTerms || 3;
+  const withAns = slot.includeAnswer === true;
+  extraControls = `
+    <div class="inline-control">
+      <label>Format:</label>
+      <select data-maction="rep-include-answer" data-mslot="${idx}">
+        <option value="no" ${!withAns ? "selected" : ""}>Kun gangestykke (2+2+2 = __ · __)</option>
+        <option value="yes" ${withAns ? "selected" : ""}>Med svar (2+2+2 = __ · __ = __)</option>
+      </select>
+    </div>
+    <div class="inline-control">
+      <label>Antall tall per stykke:</label>
+      <div style="display:flex; align-items:center; gap:4px;">
+        <input type="number" min="2" max="8" value="${minT}" data-maction="rep-min-terms" data-mslot="${idx}" style="width:58px;" />
+        <span>–</span>
+        <input type="number" min="2" max="8" value="${maxT}" data-maction="rep-max-terms" data-mslot="${idx}" style="width:58px;" />
+      </div>
+    </div>
+  `;
+} else if (slot.type === "multiplication") {
+  const mMode = slot.multMode || "standard";
+  extraControls = `
+    <div class="inline-control">
+      <label>Oppgavetype:</label>
+      <select data-maction="mult-mode" data-mslot="${idx}">
+        <option value="standard" ${mMode === "standard" ? "selected" : ""}>Standard (3 · 4 = ___)</option>
+        <option value="missing_first" ${mMode === "missing_first" ? "selected" : ""}>Mangler 1. tall (___ · 4 = 12)</option>
+        <option value="missing_second" ${mMode === "missing_second" ? "selected" : ""}>Mangler 2. tall (3 · ___ = 12)</option>
+        <option value="missing_any" ${mMode === "missing_any" ? "selected" : ""}>Mangler faktor (begge typer)</option>
+        <option value="mixed" ${mMode === "mixed" ? "selected" : ""}>Blanding av alle tre</option>
+      </select>
+    </div>
+  `;
+
+} else if (slot.type === "neighbors") {
         const nCount = slot.neighborCount === 1 ? 1 : 2;
         const gPos = slot.givenPos || (nCount === 2 ? "middle" : "first");
         extraControls = `
@@ -1866,6 +2007,36 @@ if (maction === "math-slot-size") {
       renderAll();
       return;
     }
+if (maction === "rep-min-terms") {
+      const val = Math.min(8, Math.max(2, Number(e.target.value) || 2));
+      slot.minTerms = val;
+      if ((slot.maxTerms || 5) < val) slot.maxTerms = val;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "rep-max-terms") {
+      const val = Math.min(8, Math.max(2, Number(e.target.value) || 5));
+      slot.maxTerms = val;
+      if ((slot.minTerms || 2) > val) slot.minTerms = val;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "mult-mode") {
+      slot.multMode = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+
+if (maction === "rep-include-answer") {
+      slot.includeAnswer = e.target.value === "yes";
+      renderSheet();
+      return;
+    }
 
     if (maction === "neighbor-pos") {
       slot.givenPos = e.target.value;
@@ -1905,6 +2076,11 @@ if (maction === "seq-cells") {
     if (maction === "math-carry") {
       slot.regroupping = e.target.value === "on";
       currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+if (maction === "horiz-cols") {
+      slot.cols = Number(e.target.value) === 2 ? 2 : 3;
       renderSheet();
       return;
     }
@@ -2278,44 +2454,36 @@ return `
       };
 
       const indexedItems = slot.items.map((item, idx) => ({ item, idx }));
-      const activeModes = Array.isArray(slot.pvModes) && slot.pvModes.length > 0
-        ? slot.pvModes
-        : Array.from(new Set(slot.items.map((it) => it.mode || (it.hideTens ? "tens" : "ones"))));
+      const colCount = activeSize === "small" || activeSize === "medium" ? 3 : 2;
+      const cols = Array.from({ length: colCount }, () => []);
+      indexedItems.forEach((entry, i) => {
+        cols[i % colCount].push(entry);
+      });
 
-      if (activeModes.length <= 1) {
-        return `
-          <div class="sheet-section${taskSizeClass}">
-            <div class="section-title" contenteditable="true">Tiere og enere.</div>
-            <div class="math-grid-2col">
-              ${indexedItems.map(({ item, idx }) => renderPvItem(item, idx)).join("")}
-            </div>
-          </div>
-        `;
-      }
-
-      const columnsHTML = activeModes
-        .map((m) => {
-          const colItems = indexedItems.filter(({ item }) => (item.mode || (item.hideTens ? "tens" : "ones")) === m);
-          return `<div class="place-value-col">${colItems.map(({ item, idx }) => renderPvItem(item, idx)).join("")}</div>`;
-        })
+      const columnsHTML = cols
+        .map(
+          (colItems) =>
+            `<div class="place-value-col">${colItems.map(({ item, idx }) => renderPvItem(item, idx)).join("")}</div>`
+        )
         .join("");
 
       return `
         <div class="sheet-section${taskSizeClass}">
           <div class="section-title" contenteditable="true">Tiere og enere.</div>
-          <div class="place-value-cols cols-${activeModes.length}">
+          <div class="place-value-cols cols-${colCount}">
             ${columnsHTML}
           </div>
         </div>
       `;
     }
 
-    if (slot.type === "horizontal_add" || slot.type === "horizontal_sub") {
+if (slot.type === "horizontal_add" || slot.type === "horizontal_sub") {
       const heading = slot.type === "horizontal_add" ? "Addisjon." : "Subtraksjon.";
+      const gridClass = slot.cols === 2 ? "math-grid-2col" : "math-grid-3col";
       return `
         <div class="sheet-section${taskSizeClass}">
           <div class="section-title" contenteditable="true">${heading}</div>
-          <div class="math-grid-2col">
+          <div class="${gridClass}">
             ${slot.items
               .map((eq, idx) => {
                 const match = String(eq).match(/(\d+)\s*([+-])\s*(\d+)/);
@@ -2331,6 +2499,74 @@ return `
         </div>
       `;
     }
+
+if (slot.type === "repeated_add") {
+      const withAns = slot.includeAnswer === true;
+      const maxTermsInSlot = slot.items.reduce((m, it) => Math.max(m, Number(it.terms) || 2), 2);
+      const useTwoCols = !withAns && maxTermsInSlot <= 3;
+      const multDot = `<span class="mult-dot">·</span>`;
+      const wrapperClass = useTwoCols ? "rep-add-cols-2" : "rep-add-cols-1";
+
+      return `
+        <div class="sheet-section rep-mult-task${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Gjentatt addisjon.</div>
+          <div class="${wrapperClass}">
+            ${slot.items
+              .map((it, idx) => {
+                const n = Number(it.num);
+                const t = Number(it.terms);
+                const prod = n * t;
+                const addChain = Array.from({ length: t }, () =>
+                  edNum(n, `data-rep-idx="${idx}"`)
+                ).join(" + ");
+
+                const answerPart = withAns
+                  ? ` = <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? prod : ""}</span>`
+                  : "";
+
+                return `
+                  <div class="math-item" style="white-space:nowrap;">
+                    ${addChain} =
+                    <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? t : ""}</span>
+                    ${multDot}
+                    <span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? n : ""}</span>${answerPart}
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "multiplication") {
+      const multDot = `<span class="mult-dot">·</span>`;
+      const renderMultPart = (val, isBlank, mIdx, partKey) => {
+        if (!isBlank) return edNum(val, `data-mult-idx="${mIdx}" data-mult-part="${partKey}"`);
+        return `<span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? val : ""}</span>`;
+      };
+
+      return `
+        <div class="sheet-section rep-mult-task${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Multiplikasjon.</div>
+          <div class="math-grid-3col">
+            ${slot.items
+              .map((it, idx) => {
+                const a = Number(it.a);
+                const b = Number(it.b);
+                const prod = a * b;
+                const pos = it.blankPos !== undefined ? Number(it.blankPos) : 2;
+                const p0 = renderMultPart(a, pos === 0, idx, "a");
+                const p1 = renderMultPart(b, pos === 1, idx, "b");
+                const p2 = renderMultPart(prod, pos === 2, idx, "c");
+                return `<div class="math-item">${p0} ${multDot} ${p1} = ${p2}</div>`;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
 
     if (slot.type === "vertical_add" || slot.type === "vertical_sub") {
       const renderDigitsWithHints = (val, hints = [], crossed = []) => {
@@ -3446,11 +3682,48 @@ sheetContainer.addEventListener("focusin", (e) => {
           };
 
           slot.items[idx] = toWords(num);
-        } else {
+} else {
           slot.items[idx] = raw;
         }
       }
       renderSheet();
+      return;
+    }
+
+    // 9. Gjentatt addisjon
+    if (el.dataset.repIdx !== undefined) {
+      const slot = getMathSlotFromEl(el);
+      const idx = Number(el.dataset.repIdx);
+      const val = parseDigits(el, 3);
+      if (slot && slot.items[idx] && val !== null) {
+        slot.items[idx].num = val;
+      }
+      renderSheet();
+      return;
+    }
+
+    // 10. Multiplikasjon
+    if (el.dataset.multIdx !== undefined) {
+      const slot = getMathSlotFromEl(el);
+      const idx = Number(el.dataset.multIdx);
+      const part = el.dataset.multPart;
+      const val = parseDigits(el, 4);
+      if (slot && slot.items[idx] && val !== null) {
+        const item = slot.items[idx];
+        if (part === "a") {
+          item.a = val;
+        } else if (part === "b") {
+          item.b = val;
+        } else if (part === "c") {
+          if (item.blankPos === 0 && item.b !== 0) {
+            item.a = Math.round(val / item.b);
+          } else if (item.blankPos === 1 && item.a !== 0) {
+            item.b = Math.round(val / item.a);
+          }
+        }
+      }
+      renderSheet();
+      return;
     }
   });
 
@@ -3519,7 +3792,7 @@ function renderAll() {
     updateGradeDependentControls();
   });
 
-  // --- KNAPPER FOR DATABASE, UKE OG UTSKRIFT ---
+// --- KNAPPER FOR DATABASE, UKE OG UTSKRIFT ---
   dbSelect.addEventListener("change", (e) => loadTestFromDropdown(e.target.value));
 
   const newTestModal = document.getElementById("new-test-modal");
@@ -3587,6 +3860,8 @@ function renderAll() {
       { value: "equations", label: "Likhetstegn (Finn manglende tall)" },
       { value: "horizontal_add", label: "Addisjon på linje" },
       { value: "horizontal_sub", label: "Subtraksjon på linje" },
+      { value: "repeated_add", label: "Gjentatt addisjon" },
+      { value: "multiplication", label: "Multiplikasjon" },
       { value: "vertical_add", label: "Oppstilt addisjon" },
       { value: "vertical_sub", label: "Oppstilt subtraksjon" },
       { value: "neighbors", label: "Nabotall" },
@@ -3620,11 +3895,18 @@ function renderAll() {
     // Sett alle oppgaver til "none" (0 valgte oppgaver som utgangspunkt)
     [0, 1, 2].forEach((i) => {
       const nEl = document.getElementById(`new-norsk-${i}`);
+      if (nEl) {
+        nEl.innerHTML = norskHTML;
+        nEl.value = "none";
+      }
+    });
+
+    [0, 1, 2, 3].forEach((i) => {
       const mEl = document.getElementById(`new-math-${i}`);
-      nEl.innerHTML = norskHTML;
-      mEl.innerHTML = mathHTML;
-      nEl.value = "none";
-      mEl.value = "none";
+      if (mEl) {
+        mEl.innerHTML = mathHTML;
+        mEl.value = "none";
+      }
     });
 
     validateNewTestForm();
@@ -3657,8 +3939,8 @@ function renderAll() {
     if (gradeSelect) gradeSelect.value = selectedGrade;
     currentTest.grade = selectedGrade;
 
-    const norskTypes = [0, 1, 2].map((i) => document.getElementById(`new-norsk-${i}`).value || "none");
-    const mathTypes = [0, 1, 2].map((i) => document.getElementById(`new-math-${i}`).value || "none");
+    const norskTypes = [0, 1, 2].map((i) => document.getElementById(`new-norsk-${i}`)?.value || "none");
+    const mathTypes = [0, 1, 2, 3].map((i) => document.getElementById(`new-math-${i}`)?.value || "none");
 
     const hasMathTasks = mathTypes.some((t) => t && t !== "none");
     const newId = "test_" + Date.now();
