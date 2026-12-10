@@ -2007,21 +2007,30 @@ if (maction === "math-slot-size") {
       renderAll();
       return;
     }
-if (maction === "rep-min-terms") {
-      const val = Math.min(8, Math.max(2, Number(e.target.value) || 2));
-      slot.minTerms = val;
-      if ((slot.maxTerms || 5) < val) slot.maxTerms = val;
-      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
-      renderSheet();
-      return;
-    }
 
-    if (maction === "rep-max-terms") {
-      const val = Math.min(8, Math.max(2, Number(e.target.value) || 5));
-      slot.maxTerms = val;
-      if ((slot.minTerms || 2) > val) slot.minTerms = val;
-      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
-      renderSheet();
+if (maction === "rep-min-terms" || maction === "rep-max-terms") {
+      // Vent til brukeren er ferdig å skrive tallet hvis feltet er tomt
+      if (e.target.value === "") return;
+
+      const val = Math.min(8, Math.max(2, Number(e.target.value) || 2));
+      let minT = slot.minTerms || 2;
+      let maxT = slot.maxTerms || 3;
+
+      if (maction === "rep-min-terms") {
+        minT = val;
+        if (maxT < minT) maxT = minT;
+      } else {
+        maxT = val;
+        if (minT > maxT) minT = maxT;
+      }
+
+      slot.minTerms = minT;
+      slot.maxTerms = maxT;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("repeated_add", slot);
+      renderAll();
+
+      const restoredInput = document.querySelector(`[data-maction="${maction}"][data-mslot="${idx}"]`);
+      if (restoredInput) restoredInput.focus();
       return;
     }
 
@@ -3183,38 +3192,52 @@ function renderWelcomeScreen() {
 // --- TEGN HELE ARKET OG KOBLE REDIGERING TIL STATE ---
 function renderSheetBodyOnly() {
     const slotsHTML = currentTest.slots.map((slot, idx) => renderSlotHTML(slot, idx)).join("");
+    const hasNorskTasks = currentTest.slots.some((s) => s && s.type && s.type !== "none");
     const themeClass = `theme-${currentTest.themeColor || "mono"}`;
     const borderClass = `border-${currentTest.pageBorder || "none"}`;
     const page1Classes = `a4-page fit-one-page ${themeClass} ${borderClass} font-${currentTest.font || "trykkskrift"} size-${currentTest.fontSize || "medium"}`;
     const page2Classes = `a4-page ${themeClass} ${borderClass} font-${currentTest.mathFont || currentTest.font || "trykkskrift"} size-${currentTest.mathFontSize || currentTest.fontSize || "medium"}`;
     const watermarkHTML = `<div class="page-watermark"><img src="bilder/logo.png" alt=""><span>Ukeslutt - Hånes skole</span></div>`;
 
-    let html = `
-      <div class="${page1Classes}" data-page="1">
-        <div class="page1-inner">
-          <div class="sheet-header">
-            <div class="sheet-title-block">
-              <span class="sheet-main-title" contenteditable="true">Ukeslutt</span>
-              <span class="sheet-week-pill">Uke <span contenteditable="true">${currentTest.uke}</span></span>
-            </div>
-            <div class="header-field">
-              ${showAnswers
-                ? `<span class="fasit-badge">FASIT</span>`
-                : `<span>Navn:</span><span class="line-fill" contenteditable="true"></span>`}
-            </div>
-          </div>
-          <div class="slots-container">
-            ${slotsHTML}
-          </div>
+    const sheetHeaderHTML = `
+      <div class="sheet-header">
+        <div class="sheet-title-block">
+          <span class="sheet-main-title" contenteditable="true">Ukeslutt</span>
+          <span class="sheet-week-pill">Uke <span contenteditable="true">${currentTest.uke}</span></span>
         </div>
-        ${watermarkHTML}
+        <div class="header-field">
+          ${showAnswers
+            ? `<span class="fasit-badge">FASIT</span>`
+            : `<span>Navn:</span><span class="line-fill" contenteditable="true"></span>`}
+        </div>
       </div>
     `;
 
+    let html = "";
+    const showPage1 = hasNorskTasks || !currentTest.showPage2;
+
+    if (showPage1) {
+      html += `
+        <div class="${page1Classes}" data-page="1">
+          <div class="page1-inner">
+            ${sheetHeaderHTML}
+            <div class="slots-container">
+              ${slotsHTML}
+            </div>
+          </div>
+          ${watermarkHTML}
+        </div>
+      `;
+    }
+
     if (currentTest.showPage2) {
+      const mathHeaderHTML = !showPage1
+        ? sheetHeaderHTML
+        : (showAnswers ? `<div class="math-fasit-header"><span class="fasit-badge">FASIT</span></div>` : "");
+
       html += `
         <div class="${page2Classes}" data-page="2">
-          ${showAnswers ? `<div class="math-fasit-header"><span class="fasit-badge">FASIT</span></div>` : ""}
+          ${mathHeaderHTML}
           <div class="math-slots-container">${renderMathContent()}</div>
           ${renderFooterHTML(currentTest.footerStyle)}
           ${watermarkHTML}
@@ -3251,7 +3274,7 @@ function adjustTaskSpacing() {
       }
     }
 
-    // Side 2: Matematikk
+    // Side 2 (eller eneste side): Matematikk
     const page2 = sheetContainer.querySelector('.a4-page[data-page="2"]');
     const mathContainer = page2?.querySelector(".math-slots-container");
     if (page2 && mathContainer) {
@@ -3260,9 +3283,11 @@ function adjustTaskSpacing() {
       if (visibleMath > 1) {
         const gapsCount = visibleMath - 1;
         const p2Style = window.getComputedStyle(page2);
+        const header = page2.querySelector(".sheet-header");
+        const headerH = header ? header.offsetHeight + parseFloat(window.getComputedStyle(header).marginBottom) : 0;
         const footer = page2.querySelector(".sheet-footer");
         const footerH = footer ? footer.offsetHeight : 0;
-        const available = page2.clientHeight - parseFloat(p2Style.paddingTop) - parseFloat(p2Style.paddingBottom) - footerH;
+        const available = page2.clientHeight - parseFloat(p2Style.paddingTop) - parseFloat(p2Style.paddingBottom) - headerH - footerH;
         const contentH = Array.from(mathContainer.children).reduce((sum, el) => sum + el.offsetHeight, 0) + MIN_GAP * gapsCount;
         const extraSpace = available - contentH;
         if (extraSpace > 0) {
