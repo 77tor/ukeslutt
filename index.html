@@ -334,7 +334,7 @@
         <button type="button" id="btn-close-verb-modal" class="btn-close" aria-label="Lukk">&times;</button>
       </div>
 
-      <div style="padding: 16px 22px; display: flex; flex-direction: column; gap: 12px; max-height: 75vh;">
+      <div style="padding: 16px 22px; display: flex; flex-direction: column; gap: 12px; max-height: 78vh;">
         <!-- Søk og filter -->
         <div style="display: grid; grid-template-columns: 1fr 145px 155px; gap: 10px;">
           <input type="text" id="verb-modal-search" placeholder="Søk etter verb..." style="padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.92rem;" />
@@ -358,14 +358,17 @@
           <button type="button" id="btn-add-custom-verb" class="btn btn-secondary" style="white-space: nowrap;">+ Legg til</button>
         </div>
 
-        <!-- Statuslinje -->
-        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; color: #475569;">
-          <span id="verb-modal-count">Valgt: 0 verb (anbefalt 3–8)</span>
-          <button type="button" id="btn-clear-verb-selection" class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.82rem;">Fjern alle valg</button>
+        <!-- Oversiktsboks over valgte verb -->
+        <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; color: #1e3a8a; font-weight: 600;">
+            <span id="verb-modal-count">Valgt: 0 verb (maks 8)</span>
+            <button type="button" id="btn-clear-verb-selection" class="btn btn-secondary" style="padding: 3px 9px; font-size: 0.8rem;">Fjern alle valg</button>
+          </div>
+          <div id="verb-modal-selected-box" style="display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; align-items: center;"></div>
         </div>
 
         <!-- Liste over verb -->
-        <div id="verb-modal-list" style="overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 8px; max-height: 330px;"></div>
+        <div id="verb-modal-list" style="overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 8px; max-height: 280px;"></div>
       </div>
 
       <div class="modal-footer" style="padding: 12px 22px 18px; display: flex; justify-content: flex-end; gap: 10px;">
@@ -374,7 +377,6 @@
       </div>
     </div>
   </div>
-
   <!-- Last inn bildebibliotek og trinn-filer først, deretter hovedapplikasjonen -->
 
   <script src="test/2H/2_uke_41.js"></script>

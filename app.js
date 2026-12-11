@@ -4667,6 +4667,7 @@ function renderAll() {
 function renderVerbModalList() {
     const listEl = document.getElementById("verb-modal-list");
     const countEl = document.getElementById("verb-modal-count");
+    const selectedBoxEl = document.getElementById("verb-modal-selected-box");
     if (!listEl) return;
 
     const search = (document.getElementById("verb-modal-search")?.value || "").trim().toLowerCase();
@@ -4699,7 +4700,25 @@ function renderVerbModalList() {
       });
 
     if (countEl) {
-      countEl.textContent = `Valgt: ${selectedVerbMap.size} verb (maks 8)`;
+      countEl.textContent = `Valgte verb: ${selectedVerbMap.size} (maks 8)`;
+    }
+
+    if (selectedBoxEl) {
+      if (selectedVerbMap.size === 0) {
+        selectedBoxEl.innerHTML = `<span style="font-size: 0.85rem; color: #64748b; font-style: italic;">Ingen verb valgt ennå. Klikk på verb i listen under for å legge dem til.</span>`;
+      } else {
+        selectedBoxEl.innerHTML = Array.from(selectedVerbMap.entries())
+          .map(
+            ([key, v]) => `
+              <button type="button" data-remove-verb="${key}" title="Klikk for å fjerne"
+                style="display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1.5px solid #3b82f6; color: #1e40af; border-radius: 999px; padding: 3px 10px; font-size: 0.86rem; font-weight: 600; cursor: pointer;">
+                <span>${v.inf}</span>
+                <span style="color: #dc2626; font-weight: 700;">&times;</span>
+              </button>
+            `
+          )
+          .join("");
+      }
     }
 
     listEl.innerHTML = `
@@ -4778,6 +4797,13 @@ function renderVerbModalList() {
     renderVerbModalList();
   });
 
+document.getElementById("verb-modal-selected-box")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-remove-verb]");
+    if (!btn) return;
+    selectedVerbMap.delete(btn.dataset.removeVerb);
+    renderVerbModalList();
+  });
+
   document.getElementById("verb-modal-list")?.addEventListener("click", (e) => {
     const row = e.target.closest("tr[data-verb-key]");
     if (!row) return;
@@ -4814,10 +4840,10 @@ function renderVerbModalList() {
     renderVerbModalList();
   });
 
-  document.getElementById("btn-save-verb-modal")?.addEventListener("click", () => {
+document.getElementById("btn-save-verb-modal")?.addEventListener("click", () => {
     const picked = Array.from(selectedVerbMap.values());
-    if (!picked.length) {
-      closeVerbModal();
+    if (picked.length === 0) {
+      alert("Velg minst 1 verb før du trykker «Bruk valgte verb».");
       return;
     }
 
@@ -4825,6 +4851,7 @@ function renderVerbModalList() {
     const givenMode = slot.givenMode || "inf";
     const modes = ["inf", "pres", "pret"];
 
+    // Overstyr antall ord i venstremenyen med nøyaktig de valgte ordene fra modalen
     slot.count = picked.length;
     slot.items = picked.map((v) => ({
       inf: v.inf,
@@ -4839,7 +4866,8 @@ function renderVerbModalList() {
     }));
 
     closeVerbModal();
-    renderAll();
+    renderSidebarSlots();
+    renderSheet();
   });
 
 // Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve
