@@ -254,7 +254,7 @@
             </label>
           </div>
         </div>
-
+</div>
       <div class="modal-footer" style="padding: 14px 24px 20px; display: flex; justify-content: flex-end; gap: 10px;">
         <button type="button" id="btn-cancel-new-modal" class="btn btn-secondary">Avbryt</button>
         <button type="button" id="btn-confirm-new-test" class="btn btn-success">📄 Opprett prøve</button>
@@ -326,6 +326,55 @@
     </div>
   </div>
 
+<!-- MODAL FOR Å VELGE VERB -->
+  <div id="verb-modal" class="modal-backdrop hidden no-print">
+    <div class="modal-content" style="max-width: 720px; width: 94%; overflow: hidden;">
+      <div class="modal-header" style="padding: 16px 22px;">
+        <h2 style="margin: 0; font-size: 1.15rem;">Velg verb til oppgaven</h2>
+        <button type="button" id="btn-close-verb-modal" class="btn-close" aria-label="Lukk">&times;</button>
+      </div>
+
+      <div style="padding: 16px 22px; display: flex; flex-direction: column; gap: 12px; max-height: 75vh;">
+        <!-- Søk og filter -->
+        <div style="display: grid; grid-template-columns: 1fr 145px 155px; gap: 10px;">
+          <input type="text" id="verb-modal-search" placeholder="Søk etter verb..." style="padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.92rem;" />
+          <select id="verb-modal-type" style="padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.92rem; background: #fff;">
+            <option value="all">Alle typer</option>
+            <option value="weak">Svake verb</option>
+            <option value="strong">Sterke verb</option>
+          </select>
+          <select id="verb-modal-level" style="padding: 8px 10px; border: 1.5px solid #cbd5e1; border-radius: 6px; font-size: 0.92rem; background: #fff;">
+            <option value="all">Alle nivåer</option>
+            <option value="easy">Enkle ord</option>
+            <option value="hard">Vanskeligere ord</option>
+          </select>
+        </div>
+
+        <!-- Legg til eget verb -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; background: #f8fafc; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <input type="text" id="custom-verb-inf" placeholder="Infinitiv (f.eks. å klatre)" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 0.88rem;" />
+          <input type="text" id="custom-verb-pres" placeholder="Presens (klatrer)" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 0.88rem;" />
+          <input type="text" id="custom-verb-pret" placeholder="Preteritum (klatret)" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 0.88rem;" />
+          <button type="button" id="btn-add-custom-verb" class="btn btn-secondary" style="white-space: nowrap;">+ Legg til</button>
+        </div>
+
+        <!-- Statuslinje -->
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; color: #475569;">
+          <span id="verb-modal-count">Valgt: 0 verb (anbefalt 3–8)</span>
+          <button type="button" id="btn-clear-verb-selection" class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.82rem;">Fjern alle valg</button>
+        </div>
+
+        <!-- Liste over verb -->
+        <div id="verb-modal-list" style="overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 8px; max-height: 330px;"></div>
+      </div>
+
+      <div class="modal-footer" style="padding: 12px 22px 18px; display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" id="btn-cancel-verb-modal" class="btn btn-secondary">Avbryt</button>
+        <button type="button" id="btn-save-verb-modal" class="btn btn-success">✔ Bruk valgte verb</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Last inn bildebibliotek og trinn-filer først, deretter hovedapplikasjonen -->
 
   <script src="test/2H/2_uke_41.js"></script>
@@ -344,6 +393,7 @@
 <script src="trinn1.js"></script>
 <script src="trinn2.js"></script>
 <script src="trinn3.js"></script>
+<script src="verb_data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

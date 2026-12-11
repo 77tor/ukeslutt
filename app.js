@@ -10,19 +10,24 @@ const TASK_TYPES = [
     { id: "les_skriv", label: "Les og skriv (Luketekst 3–6 luker)" },
     { id: "les_los", label: "Les og løs (Tekst + 3–6 spm)" },
     { id: "forsta_ord", label: "Å forstå ord (Ord og begreper)" },
-    { id: "forsta_ord_begrep", label: "Å forstå ord (begrepsplan)" }
+    { id: "forsta_ord_begrep", label: "Å forstå ord (begrepsplan)" },
+    { id: "boy_verb", label: "Bøying av verb" },
   ];
 
 const MATH_TASK_TYPES = [
     { id: "none", label: "🚫 Ingen oppgave (Skjul)" },
-    { id: "place_value", label: "Tiere og enere" },
-    { id: "equations", label: "Likhetstegn (Finn manglende tall)" },
+
+
     { id: "horizontal_add", label: "Addisjon på linje" },
     { id: "horizontal_sub", label: "Subtraksjon på linje" },
-    { id: "repeated_add", label: "Gjentatt addisjon" },
-    { id: "multiplication", label: "Multiplikasjon" },
     { id: "vertical_add", label: "Oppstilt addisjon" },
     { id: "vertical_sub", label: "Oppstilt subtraksjon" },
+
+    { id: "repeated_add", label: "Gjentatt addisjon" },
+    { id: "multiplication", label: "Multiplikasjon" },
+
+    { id: "place_value", label: "Tiere og enere" },
+    { id: "equations", label: "Likhetstegn (Finn manglende tall)" },
     { id: "neighbors", label: "Nabotall" },
     { id: "sequences", label: "Tallrekker" },
     { id: "number_words", label: "Tallord til tall" },
@@ -89,6 +94,42 @@ const MATH_TASK_TYPES = [
   function getGradeData() {
     return window.TRINN_DATA[currentTest.grade];
   }
+
+function pickVerbsForSlot(count, verbType = "mixed", verbLevel = "easy", givenMode = "inf", existingItems = []) {
+  const bank = Array.isArray(window.VERB_BANK) ? window.VERB_BANK : [];
+  let pool = bank.filter((v) => {
+    const typeOk = verbType === "mixed" || v.type === verbType;
+    const levelOk = verbLevel === "mixed" || v.level === verbLevel;
+    return typeOk && levelOk;
+  });
+  if (!pool.length) pool = bank;
+
+  const modes = ["inf", "pres", "pret"];
+  const resolveGivenCol = () => {
+    if (givenMode === "word_box") return "none";
+    if (givenMode === "mixed") return modes[Math.floor(Math.random() * modes.length)];
+    return modes.includes(givenMode) ? givenMode : "inf";
+  };
+
+  // Behold gyldige eksisterende rader ved endring av antall
+  const kept = existingItems.slice(0, count).map((it) => ({
+    ...it,
+    givenCol: resolveGivenCol()
+  }));
+
+  const usedInf = new Set(kept.map((it) => it.inf));
+  const candidates = pool.filter((v) => !usedInf.has(v.inf));
+  const shuffled = [...(candidates.length >= count - kept.length ? candidates : pool)].sort(() => Math.random() - 0.5);
+
+  const extra = shuffled.slice(0, Math.max(0, count - kept.length)).map((v) => ({
+    inf: v.inf,
+    pres: v.pres,
+    pret: v.pret,
+    givenCol: resolveGivenCol()
+  }));
+
+  return [...kept, ...extra];
+}
 
 // Viser bilder/<key>.png (eller item.src hvis angitt)
   function renderVisualHTML(key, cssClass = "") {
@@ -402,6 +443,22 @@ function prepareVocabItem(rawItem) {
       };
     }
 
+if (type === "boy_verb") {
+      const count = 3;
+      const verbType = "mixed";
+      const verbLevel = "easy";
+      const givenMode = "inf";
+      return {
+        type: "boy_verb",
+        count,
+        verbType,
+        verbLevel,
+        givenMode,
+        items: pickVerbsForSlot(count, verbType, verbLevel, givenMode),
+        fontSize: "medium"
+      };
+    }
+
 if (type === "forsta_ord" || type === "forsta_ord_begrep") {
       const bank = type === "forsta_ord_begrep" ? (data.begrepsplanBank || data.ordforstaelseBank) : data.ordforstaelseBank;
       const picked = shuffle(bank).slice(0, 4);
@@ -657,7 +714,48 @@ function scrollSheetToTask(subject, slotIdx) {
           ${sizeControls}
           <button type="button" class="btn btn-secondary" data-action="regen-les-los" data-slot="${idx}">🎲 Ny tekst & spørsmål</button>
         `;
-} else if (slot.type === "forsta_ord" || slot.type === "forsta_ord_begrep") {
+
+} else if (slot.type === "boy_verb") {
+        const vType = slot.verbType || "mixed";
+        const vLevel = slot.verbLevel || "easy";
+        const gMode = slot.givenMode || "inf";
+        controlsDiv.innerHTML = `
+          <div class="inline-control">
+            <label>Antall verb (3–8):</label>
+            <input type="number" min="3" max="8" value="${slot.count || 3}" data-action="verb-count" data-slot="${idx}" />
+          </div>
+          <div class="inline-control">
+            <label>Verbtype:</label>
+            <select data-action="verb-type" data-slot="${idx}">
+              <option value="mixed" ${vType === "mixed" ? "selected" : ""}>Blanding (svake og sterke)</option>
+              <option value="weak" ${vType === "weak" ? "selected" : ""}>Svake verb</option>
+              <option value="strong" ${vType === "strong" ? "selected" : ""}>Sterke verb</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Vanskelighetsgrad:</label>
+            <select data-action="verb-level" data-slot="${idx}">
+              <option value="easy" ${vLevel === "easy" ? "selected" : ""}>Enkle ord</option>
+              <option value="hard" ${vLevel === "hard" ? "selected" : ""}>Lengre / vanskeligere ord</option>
+              <option value="mixed" ${vLevel === "mixed" ? "selected" : ""}>Blanding</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Hvor står ordet:</label>
+            <select data-action="verb-given-mode" data-slot="${idx}">
+              <option value="inf" ${gMode === "inf" ? "selected" : ""}>I infinitiv (å hoppe)</option>
+              <option value="pres" ${gMode === "pres" ? "selected" : ""}>I presens (hopper)</option>
+              <option value="pret" ${gMode === "pret" ? "selected" : ""}>I preteritum (hoppet)</option>
+              <option value="mixed" ${gMode === "mixed" ? "selected" : ""}>Blanding i rutenettet</option>
+              <option value="word_box" ${gMode === "word_box" ? "selected" : ""}>Ordboks på siden (presens)</option>
+            </select>
+          </div>
+${sizeControls}
+          <button type="button" class="btn btn-secondary" data-action="open-verb-modal" data-slot="${idx}">📋 Velg verb</button>
+          <button type="button" class="btn btn-secondary" data-action="regen-verb-slot" data-slot="${idx}">🎲 Nye verb</button>
+        `;
+
+      } else if (slot.type === "forsta_ord" || slot.type === "forsta_ord_begrep") {
         controlsDiv.innerHTML = `
           <div class="inline-control">
             <label>Antall begreper (2–10):</label>
@@ -762,6 +860,27 @@ function scrollSheetToTask(subject, slotIdx) {
       return;
     }
 
+if (action === "verb-type") {
+      slot.verbType = e.target.value;
+      slot.items = pickVerbsForSlot(slot.count || 3, slot.verbType, slot.verbLevel || "easy", slot.givenMode || "inf");
+      renderSheet();
+      return;
+    }
+
+    if (action === "verb-level") {
+      slot.verbLevel = e.target.value;
+      slot.items = pickVerbsForSlot(slot.count || 5, slot.verbType || "mixed", slot.verbLevel, slot.givenMode || "inf");
+      renderSheet();
+      return;
+    }
+
+    if (action === "verb-given-mode") {
+      slot.givenMode = e.target.value;
+      slot.items = pickVerbsForSlot(slot.count || 5, slot.verbType || "mixed", slot.verbLevel || "easy", slot.givenMode, slot.items || []);
+      renderSheet();
+      return;
+    }
+
     if (action === "ordkjede-words" || action === "ordkjede-ruter-words") {
       const wordsCount = Number(e.target.value) || 3;
       slot.wordsPerChain = wordsCount;
@@ -808,13 +927,18 @@ function scrollSheetToTask(subject, slotIdx) {
       slot.items = slot.items.slice(0, val);
       slot.count = val;
       renderSheet();
+    } else if (action === "verb-count") {
+      slot.count = val;
+      slot.items = pickVerbsForSlot(val, slot.verbType || "mixed", slot.verbLevel || "easy", slot.givenMode || "inf", slot.items || []);
+      renderSheet();
     }
   });
 
 document.querySelector(".sidebar").addEventListener("click", (e) => {
-    const action = e.target.dataset.action;
-    if (!action) return;
-    const idx = Number(e.target.dataset.slot);
+    const btn = e.target.closest("[data-action]");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const idx = Number(btn.dataset.slot);
     const slot = currentTest.slots[idx];
 
     if (action === "regen-ordkjeder" || action === "regen-ordkjeder-ruter") {
@@ -838,6 +962,11 @@ document.querySelector(".sidebar").addEventListener("click", (e) => {
       renderSheet();
     } else if (action === "open-vocab-modal") {
       openVocabModal(idx);
+    } else if (action === "open-verb-modal") {
+      openVerbModal(idx);
+    } else if (action === "regen-verb-slot") {
+      slot.items = pickVerbsForSlot(slot.count || 5, slot.verbType || "mixed", slot.verbLevel || "easy", slot.givenMode || "inf");
+      renderSheet();
     } else if (action === "regen-vocab") {
       const data = getGradeData();
       const bank = slot.type === "forsta_ord_begrep" ? (data.begrepsplanBank || data.ordforstaelseBank) : data.ordforstaelseBank;
@@ -845,6 +974,8 @@ document.querySelector(".sidebar").addEventListener("click", (e) => {
       renderSheet();
     }
   });
+
+
 
   // --- MODAL FOR LES OG FORSTÅ (FIGURER + OPPLASTING AV EGET BILDE) ---
   let modalBackupItems = null;
@@ -2395,6 +2526,71 @@ if (slot.type === "les_skriv") {
           <div class="section-title" contenteditable="true">Les og løs.</div>
           <div class="reading-passage-box" contenteditable="true" data-bind="les-los-passage" data-slot="${slotIdx}">${slot.passage}</div>
           <div class="questions-list">${qList}</div>
+        </div>
+      `;
+    }
+
+if (slot.type === "boy_verb") {
+      const isWordBox = slot.givenMode === "word_box";
+      const items = Array.isArray(slot.items) ? slot.items : [];
+
+      const wordBoxWords = isWordBox
+        ? [...items]
+            .map((it) => (it.pres || "").replace(/^å\s+/i, "").trim())
+            .sort((a, b) => a.localeCompare(b, "nb"))
+        : [];
+
+      const renderCell = (item, rIdx, colKey) => {
+        const isGiven = !isWordBox && item.givenCol === colKey;
+        const val = item[colKey] || "";
+        if (isGiven) {
+          return `<td class="verb-cell is-given"><span contenteditable="true" data-bind="verb-cell" data-slot="${slotIdx}" data-item="${rIdx}" data-col="${colKey}">${val}</span></td>`;
+        }
+        if (showAnswers) {
+          return `<td class="verb-cell is-answer"><span class="answer-text">${val}</span></td>`;
+        }
+        return `<td class="verb-cell is-blank"></td>`;
+      };
+
+      return `
+        <div class="sheet-section verb-task${taskSizeClass}">
+          <div class="section-title" contenteditable="true">${isWordBox ? "Sett verbene inn i skjemaet og bøy dem." : "Bøy verbene."}</div>
+          <div class="verb-task-layout ${isWordBox ? "has-wordbox" : ""}">
+            <table class="verb-table">
+              <thead>
+                <tr>
+                  <th>Infinitiv</th>
+                  <th>Presens</th>
+                  <th>Preteritum</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${items
+                  .map(
+                    (it, rIdx) => `
+                    <tr>
+                      ${renderCell(it, rIdx, "inf")}
+                      ${renderCell(it, rIdx, "pres")}
+                      ${renderCell(it, rIdx, "pret")}
+                    </tr>
+                  `
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+            ${
+              isWordBox
+                ? `
+              <div class="verb-wordbox">
+                <div class="verb-wordbox-title" contenteditable="true">Verb:</div>
+                <ul class="verb-wordbox-list">
+                  ${wordBoxWords.map((w) => `<li>${w}</li>`).join("")}
+                </ul>
+              </div>
+            `
+                : ""
+            }
+          </div>
         </div>
       `;
     }
@@ -4462,6 +4658,188 @@ function renderAll() {
     closeVocabModal();
     renderSidebarSlots();
     renderSheet();
+  });
+
+// --- MODAL FOR VALG AV VERB ---
+  let activeVerbModalSlot = 0;
+  let selectedVerbMap = new Map();
+
+function renderVerbModalList() {
+    const listEl = document.getElementById("verb-modal-list");
+    const countEl = document.getElementById("verb-modal-count");
+    if (!listEl) return;
+
+    const search = (document.getElementById("verb-modal-search")?.value || "").trim().toLowerCase();
+    const typeFilter = document.getElementById("verb-modal-type")?.value || "all";
+    const levelFilter = document.getElementById("verb-modal-level")?.value || "all";
+
+    const bank = Array.isArray(window.VERB_BANK) ? window.VERB_BANK : [];
+    const combined = [...bank];
+    selectedVerbMap.forEach((val, key) => {
+      if (!combined.some((b) => b.inf.toLowerCase() === key)) {
+        combined.unshift({ ...val, type: "custom", level: "custom" });
+      }
+    });
+
+    const filtered = combined
+      .filter((v) => {
+        const matchSearch =
+          !search ||
+          v.inf.toLowerCase().includes(search) ||
+          v.pres.toLowerCase().includes(search) ||
+          v.pret.toLowerCase().includes(search);
+        const matchType = typeFilter === "all" || v.type === typeFilter || v.type === "custom";
+        const matchLevel = levelFilter === "all" || v.level === levelFilter || v.level === "custom";
+        return matchSearch && matchType && matchLevel;
+      })
+      .sort((a, b) => {
+        const cleanA = a.inf.replace(/^å\s+/i, "");
+        const cleanB = b.inf.replace(/^å\s+/i, "");
+        return cleanA.localeCompare(cleanB, "nb");
+      });
+
+    if (countEl) {
+      countEl.textContent = `Valgt: ${selectedVerbMap.size} verb (maks 8)`;
+    }
+
+    listEl.innerHTML = `
+      <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+        <thead style="position:sticky; top:0; background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
+          <tr>
+            <th style="padding:8px 10px; width:36px;"></th>
+            <th style="padding:8px 10px;">Infinitiv</th>
+            <th style="padding:8px 10px;">Presens</th>
+            <th style="padding:8px 10px;">Preteritum</th>
+            <th style="padding:8px 10px; width:95px;">Type</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered
+            .map((v) => {
+              const key = v.inf.toLowerCase();
+              const isChecked = selectedVerbMap.has(key);
+              const badge = v.type === "weak" ? "Svakt" : v.type === "strong" ? "Sterkt" : "Eget";
+              return `
+                <tr data-verb-key="${key}" style="border-bottom:1px solid #e2e8f0; cursor:pointer; background:${isChecked ? "#eff6ff" : "#fff"};">
+                  <td style="padding:7px 10px; text-align:center;">
+                    <input type="checkbox" ${isChecked ? "checked" : ""} data-verb-check="${key}" />
+                  </td>
+                  <td style="padding:7px 10px; font-weight:600;">${v.inf}</td>
+                  <td style="padding:7px 10px;">${v.pres}</td>
+                  <td style="padding:7px 10px;">${v.pret}</td>
+                  <td style="padding:7px 10px; color:#64748b; font-size:0.82rem;">${badge}</td>
+                </tr>
+              `;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openVerbModal(slotIdx) {
+    activeVerbModalSlot = slotIdx;
+    const slot = currentTest.slots[slotIdx];
+    selectedVerbMap = new Map();
+
+    (slot.items || []).forEach((it) => {
+      if (it.inf) {
+        selectedVerbMap.set(it.inf.toLowerCase(), {
+          inf: it.inf,
+          pres: it.pres,
+          pret: it.pret
+        });
+      }
+    });
+
+    const typeSel = document.getElementById("verb-modal-type");
+    const levelSel = document.getElementById("verb-modal-level");
+    const searchInp = document.getElementById("verb-modal-search");
+    if (typeSel) typeSel.value = slot.verbType === "weak" || slot.verbType === "strong" ? slot.verbType : "all";
+    if (levelSel) levelSel.value = slot.verbLevel === "easy" || slot.verbLevel === "hard" ? slot.verbLevel : "all";
+    if (searchInp) searchInp.value = "";
+
+    renderVerbModalList();
+    document.getElementById("verb-modal")?.classList.remove("hidden");
+  }
+
+  function closeVerbModal() {
+    document.getElementById("verb-modal")?.classList.add("hidden");
+  }
+
+  document.getElementById("verb-modal-search")?.addEventListener("input", renderVerbModalList);
+  document.getElementById("verb-modal-type")?.addEventListener("change", renderVerbModalList);
+  document.getElementById("verb-modal-level")?.addEventListener("change", renderVerbModalList);
+  document.getElementById("btn-close-verb-modal")?.addEventListener("click", closeVerbModal);
+  document.getElementById("btn-cancel-verb-modal")?.addEventListener("click", closeVerbModal);
+
+  document.getElementById("btn-clear-verb-selection")?.addEventListener("click", () => {
+    selectedVerbMap.clear();
+    renderVerbModalList();
+  });
+
+  document.getElementById("verb-modal-list")?.addEventListener("click", (e) => {
+    const row = e.target.closest("tr[data-verb-key]");
+    if (!row) return;
+    const key = row.dataset.verbKey;
+    const bank = Array.isArray(window.VERB_BANK) ? window.VERB_BANK : [];
+    const found = bank.find((v) => v.inf.toLowerCase() === key) || selectedVerbMap.get(key);
+    if (!found) return;
+
+    if (selectedVerbMap.has(key)) {
+      selectedVerbMap.delete(key);
+    } else {
+      if (selectedVerbMap.size >= 8) return;
+      selectedVerbMap.set(key, { inf: found.inf, pres: found.pres, pret: found.pret });
+    }
+    renderVerbModalList();
+  });
+
+  document.getElementById("btn-add-custom-verb")?.addEventListener("click", () => {
+    const infInp = document.getElementById("custom-verb-inf");
+    const presInp = document.getElementById("custom-verb-pres");
+    const pretInp = document.getElementById("custom-verb-pret");
+    let inf = (infInp?.value || "").trim();
+    const pres = (presInp?.value || "").trim();
+    const pret = (pretInp?.value || "").trim();
+    if (!inf || !pres || !pret) return;
+    if (!/^å\s+/i.test(inf)) inf = `å ${inf}`;
+
+    if (selectedVerbMap.size < 8) {
+      selectedVerbMap.set(inf.toLowerCase(), { inf, pres, pret });
+    }
+    if (infInp) infInp.value = "";
+    if (presInp) presInp.value = "";
+    if (pretInp) pretInp.value = "";
+    renderVerbModalList();
+  });
+
+  document.getElementById("btn-save-verb-modal")?.addEventListener("click", () => {
+    const picked = Array.from(selectedVerbMap.values());
+    if (!picked.length) {
+      closeVerbModal();
+      return;
+    }
+
+    const slot = currentTest.slots[activeVerbModalSlot];
+    const givenMode = slot.givenMode || "inf";
+    const modes = ["inf", "pres", "pret"];
+
+    slot.count = picked.length;
+    slot.items = picked.map((v) => ({
+      inf: v.inf,
+      pres: v.pres,
+      pret: v.pret,
+      givenCol:
+        givenMode === "word_box"
+          ? "none"
+          : givenMode === "mixed"
+          ? modes[Math.floor(Math.random() * modes.length)]
+          : givenMode
+    }));
+
+    closeVerbModal();
+    renderAll();
   });
 
 // Oppstart: Vis tom startskjerm med midtstilt bilde til brukeren velger eller oppretter en prøve

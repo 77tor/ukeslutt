@@ -418,6 +418,21 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .math-grid-3col .blank-box { min-width: 44px; }
 .math-grid-3col .math-item { font-size: calc(1.35rem * var(--font-scale)); }
 
+/* Bøying av verb */
+.verb-task-layout { display: flex; align-items: stretch; gap: 16px; }
+.verb-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.verb-table th, .verb-table td { border: 2px solid var(--border-strong, #1e293b); padding: 4px 12px; text-align: left; font-size: calc(1.25rem * var(--font-scale)); }
+.verb-table th { background: var(--accent-soft, #f1f5f9); font-weight: 400; text-align: center; }
+.verb-cell { height: 1.75em; vertical-align: middle; }
+.verb-cell.is-given { font-weight: 400; }
+.verb-cell.is-answer .answer-text { color: #dc2626; font-weight: 400; }
+
+/* Ordboks ved siden av rutenettet */
+.verb-wordbox { min-width: 155px; border: 2px solid var(--border-strong, #1e293b); border-radius: 10px; padding: 8px 14px; background: var(--accent-soft, #f8fafc); display: flex; flex-direction: column; justify-content: center; }
+.verb-wordbox-title { font-weight: 400; font-size: calc(1.1rem * var(--font-scale)); margin-bottom: 6px; text-decoration: underline; }
+.verb-wordbox-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: calc(1.25rem * var(--font-scale)); font-weight: 400; }
+
+
 /* 7. UTSKRIFTSREGLER */
 @page { size: A4; margin: 0; }
 @media print {
