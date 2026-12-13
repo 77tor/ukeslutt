@@ -19,10 +19,10 @@ const MATH_TASK_TYPES = [
 
     { divider: true, label: "── Hoderegning ──" },
 
-    { id: "horizontal_add", label: "Addisjon på linje" },
-    { id: "horizontal_sub", label: "Subtraksjon på linje" },
-    { id: "multiplication", label: "Multiplikasjon på linje" },
-    { id: "division", label: "Divisjon på linje" },
+    { id: "horizontal_add", label: "Addisjon" },
+    { id: "horizontal_sub", label: "Subtraksjon" },
+    { id: "multiplication", label: "Multiplikasjon" },
+    { id: "division", label: "Divisjon" },
 
     { divider: true, label: "── Oppstilt regning ──" },
 
@@ -39,10 +39,13 @@ const MATH_TASK_TYPES = [
     { id: "neighbors", label: "Nabotall" },
     { id: "sequences", label: "Tallrekker" },
     { id: "number_words", label: "Tallord til tall" },
-    { id: "even_odd", label: "Partall og oddetall" }
+    { id: "number_line", label: "Tallinje" },
+    { id: "clock", label: "Klokka" },
+    { id: "even_odd", label: "Partall og oddetall" },
+    { id: "units", label: "Målenheter" }
   ];
 
-  const MATH_TASK_LABELS = {
+const MATH_TASK_LABELS = {
     place_value: "Tiere og enere",
     horizontal_add: "Addisjon",
     horizontal_sub: "Subtraksjon",
@@ -56,6 +59,9 @@ const MATH_TASK_TYPES = [
     neighbors: "Nabotall",
     sequences: "Tallrekker",
     number_words: "Tallord",
+    number_line: "Tallinje",
+    clock: "Klokka",
+    units: "Målenheter",
     even_odd: "Partall/oddetall"
   };
 
@@ -1399,6 +1405,271 @@ if (type === "vertical_mult") {
       };
     }
 
+if (type === "clock") {
+      const formatNorwegianClockText = (hour24, minute) => {
+        const hourNames = [
+          "tolv", "ett", "to", "tre", "fire", "fem",
+          "seks", "sju", "åtte", "ni", "ti", "elleve"
+        ];
+        const minNames = {
+          5: "fem", 10: "ti", 15: "kvart", 20: "tjue", 25: "fem på halv"
+        };
+        const curH = hourNames[hour24 % 12];
+        const nextH = hourNames[(hour24 + 1) % 12];
+
+        if (minute === 0) return `klokka ${curH}`;
+        if (minute === 15) return `kvart over ${curH}`;
+        if (minute === 30) return `halv ${nextH}`;
+        if (minute === 45) return `kvart på ${nextH}`;
+        if (minute === 25) return `fem på halv ${nextH}`;
+        if (minute === 35) return `fem over halv ${nextH}`;
+        if (minute < 30) return `${minNames[minute]} over ${curH}`;
+        return `${minNames[60 - minute]} på ${nextH}`;
+      };
+
+      const clockMode = existingSlot?.clockMode || "read_analog_single";
+      const clockStep = Number(existingSlot?.clockStep) || 15; // 60 | 30 | 15 | 5
+      const clockPeriod = existingSlot?.clockPeriod || "day"; // "day" | "evening" | "mixed"
+      const defaultCount = clockMode === "read_analog_both" ? 2 : clockMode === "text_to_digital" ? 4 : 3;
+      const count = Math.min(12, Math.max(2, Number(existingSlot?.count) || defaultCount));
+
+      // Behold gyldige eksisterende klokkeslett hvis presisjon og døgnperiode matcher
+      const kept = prevItems
+        .filter((it) => {
+          if (it.minute % clockStep !== 0) return false;
+          const isDay = it.hour24 >= 1 && it.hour24 <= 12;
+          if (clockPeriod === "day" && !isDay) return false;
+          if (clockPeriod === "evening" && isDay) return false;
+          return true;
+        })
+        .slice(0, count);
+
+      const allowedMinutes = [];
+      for (let m = 0; m < 60; m += clockStep) {
+        allowedMinutes.push(m);
+      }
+
+      const items = [...kept];
+      const used = new Set(items.map((it) => `${it.hour24}:${it.minute}`));
+      let safety = 0;
+
+      while (items.length < count && safety < 300) {
+        safety++;
+        const baseHour = Math.floor(Math.random() * 12); // 0–11
+        const minute = allowedMinutes[Math.floor(Math.random() * allowedMinutes.length)];
+
+        let hour24 = baseHour;
+        if (clockPeriod === "day") {
+          hour24 = baseHour === 0 ? 12 : baseHour; // 01:00–12:55
+        } else if (clockPeriod === "evening") {
+          hour24 = baseHour === 0 ? 0 : baseHour + 12; // 13:00–00:55
+        } else {
+          hour24 = Math.random() < 0.5 ? (baseHour === 0 ? 12 : baseHour) : (baseHour === 0 ? 0 : baseHour + 12);
+        }
+
+        const key = `${hour24}:${minute}`;
+        if (used.has(key) && safety < 200) continue;
+        used.add(key);
+
+        const dayH = hour24 === 0 ? 12 : hour24 > 12 ? hour24 - 12 : hour24;
+        const nightH = hour24 === 12 ? 0 : hour24 < 12 ? hour24 + 12 : hour24;
+        const pad = (n) => String(n).padStart(2, "0");
+
+items.push({
+          hour24,
+          minute,
+          digitalPrimary: `${pad(hour24)}:${pad(minute)}`,
+          digitalDay: `${pad(dayH)}:${pad(minute)}`,
+          digitalNight: `${pad(nightH)}:${pad(minute)}`,
+          textLabel: formatNorwegianClockText(hour24, minute),
+          drawPromptType: items.length % 2 === 0 ? "digital" : "text"
+        });
+      }
+
+      return {
+        type: "clock",
+        count,
+        clockMode,
+        clockStep,
+        clockPeriod,
+        fontSize: existingSlot?.fontSize || "medium",
+        items
+      };
+    }
+
+if (type === "units") {
+      const UNIT_DEFS = {
+        length: {
+          defaultUnits: ["mm", "cm", "dm", "m", "km"],
+          units: [
+            { id: "mm", label: "mm", factor: 1 },
+            { id: "cm", label: "cm", factor: 10 },
+            { id: "dm", label: "dm", factor: 100 },
+            { id: "m", label: "m", factor: 1000 },
+            { id: "km", label: "km", factor: 1000000 },
+            { id: "mil", label: "mil", factor: 10000000 }
+          ]
+        },
+        mass: {
+          defaultUnits: ["g", "hg", "kg", "tonn"],
+          units: [
+            { id: "g", label: "g", factor: 1 },
+            { id: "hg", label: "hg", factor: 100 },
+            { id: "kg", label: "kg", factor: 1000 },
+            { id: "tonn", label: "tonn", factor: 1000000 }
+          ]
+        },
+        time: {
+          defaultUnits: ["sekunder", "minutter", "timer", "døgn"],
+          units: [
+            { id: "sekunder", label: "sekunder", factor: 1 },
+            { id: "minutter", label: "minutter", factor: 60 },
+            { id: "timer", label: "timer", factor: 3600 },
+            { id: "døgn", label: "døgn", factor: 86400 },
+            { id: "dager", label: "dager", factor: 86400 },
+            { id: "uker", label: "uker", factor: 604800 },
+            { id: "mnd", label: "mnd", factor: 2592000 },     // 30 dager (skolestandard)
+            { id: "år", label: "år", factor: 31536000 }       // 365 dager (skolestandard)
+          ]
+        }
+      };
+
+      const category = ["length", "mass", "time"].includes(existingSlot?.unitCategory)
+        ? existingSlot.unitCategory
+        : "length";
+      const catDef = UNIT_DEFS[category];
+      const validIds = catDef.units.map((u) => u.id);
+
+      let selectedUnits = Array.isArray(existingSlot?.selectedUnits)
+        ? existingSlot.selectedUnits.filter((id) => validIds.includes(id))
+        : [...catDef.defaultUnits];
+
+      if (selectedUnits.length < 2) {
+        selectedUnits = [...catDef.defaultUnits].slice(0, 2);
+      }
+
+      const allowDecimals = Boolean(existingSlot?.unitDecimals);
+      const direction = ["both", "to_smaller", "to_larger"].includes(existingSlot?.unitDirection)
+        ? existingSlot.unitDirection
+        : "both";
+      const count = Math.min(16, Math.max(2, Number(existingSlot?.count) || 6));
+
+      const formatNo = (num) => {
+        const rounded = Math.round(num * 100) / 100;
+        return String(rounded).replace(".", ",");
+      };
+
+      const isValidPair = (uFrom, uTo) => {
+        if (uFrom.id === uTo.id) return false;
+        // Unngå meningsløs 1:1-konvertering mellom døgn og dager
+        if ((uFrom.id === "døgn" && uTo.id === "dager") || (uFrom.id === "dager" && uTo.id === "døgn")) {
+          return false;
+        }
+        const ratio = uFrom.factor > uTo.factor ? uFrom.factor / uTo.factor : uTo.factor / uFrom.factor;
+        // Unngå ekstremt store hopp (f.eks. sekunder til år eller mm til mil)
+        return Number.isInteger(ratio) && ratio <= 10000;
+      };
+
+      const activeUnitObjs = catDef.units.filter((u) => selectedUnits.includes(u.id));
+      const candidatePairs = [];
+      for (const uFrom of activeUnitObjs) {
+        for (const uTo of activeUnitObjs) {
+          if (!isValidPair(uFrom, uTo)) continue;
+          const isToSmaller = uFrom.factor > uTo.factor;
+          if (direction === "to_smaller" && !isToSmaller) continue;
+          if (direction === "to_larger" && isToSmaller) continue;
+          candidatePairs.push([uFrom, uTo]);
+        }
+      }
+
+      const kept = prevItems
+        .filter((it) => {
+          if (!selectedUnits.includes(it.fromId) || !selectedUnits.includes(it.toId)) return false;
+          if (!allowDecimals && (String(it.fromStr).includes(",") || String(it.toStr).includes(","))) return false;
+          const uFrom = activeUnitObjs.find((u) => u.id === it.fromId);
+          const uTo = activeUnitObjs.find((u) => u.id === it.toId);
+          if (!uFrom || !uTo) return false;
+          if (direction === "to_smaller" && uFrom.factor <= uTo.factor) return false;
+          if (direction === "to_larger" && uFrom.factor >= uTo.factor) return false;
+          return true;
+        })
+        .slice(0, count);
+
+      const items = [...kept];
+      const usedKeys = new Set(items.map((it) => `${it.fromStr}_${it.fromId}_${it.toId}`));
+      let safety = 0;
+
+      while (items.length < count && safety < 400) {
+        safety++;
+        if (candidatePairs.length === 0) break;
+
+        const [uFrom, uTo] = candidatePairs[Math.floor(Math.random() * candidatePairs.length)];
+        let fromVal, toVal;
+
+        if (uFrom.factor > uTo.factor) {
+          // Fra større til mindre enhet (f.eks. m -> cm, timer -> minutter)
+          const ratio = uFrom.factor / uTo.factor;
+          if (allowDecimals && Math.random() < 0.5) {
+            const decSteps = ratio % 4 === 0 ? [0.25, 0.5, 0.75, 1.5, 2.5, 3.5] : [0.5, 1.5, 2.5, 3.5, 4.5];
+            fromVal = decSteps[Math.floor(Math.random() * decSteps.length)];
+            if (ratio >= 10 && Math.random() < 0.4) {
+              fromVal = randInt(1, 9) + randInt(1, 9) / 10;
+            }
+          } else {
+            const maxBase = ratio >= 1000 ? 15 : ratio >= 60 ? 12 : 35;
+            fromVal = randInt(1, maxBase);
+          }
+          toVal = Math.round(fromVal * ratio * 100) / 100;
+        } else {
+          // Fra mindre til større enhet (f.eks. cm -> m, minutter -> timer)
+          const ratio = uTo.factor / uFrom.factor;
+          if (allowDecimals && Math.random() < 0.55) {
+            const decTargets =
+              ratio % 4 === 0
+                ? [0.25, 0.5, 0.75, 1.25, 1.5, 2.5, 3.5]
+                : [0.5, 1.5, 2.5, 3.5, 4.5];
+            toVal = decTargets[Math.floor(Math.random() * decTargets.length)];
+            if (ratio >= 100 && Math.random() < 0.5) {
+              toVal = Math.round((randInt(1, 45) / 10) * 10) / 10;
+              if (Number.isInteger(toVal)) toVal += 0.5;
+            }
+          } else {
+            const maxTarget = ratio >= 1000 ? 15 : ratio >= 60 ? 12 : 30;
+            toVal = randInt(1, maxTarget);
+          }
+          fromVal = Math.round(toVal * ratio * 100) / 100;
+        }
+
+        if (!allowDecimals && (!Number.isInteger(fromVal) || !Number.isInteger(toVal))) continue;
+
+        const fromStr = formatNo(fromVal);
+        const toStr = formatNo(toVal);
+        const key = `${fromStr}_${uFrom.id}_${uTo.id}`;
+        if (usedKeys.has(key) && safety < 300) continue;
+        usedKeys.add(key);
+
+        items.push({
+          fromId: uFrom.id,
+          toId: uTo.id,
+          fromUnit: uFrom.label,
+          toUnit: uTo.label,
+          fromStr,
+          toStr
+        });
+      }
+
+      return {
+        type: "units",
+        count,
+        unitCategory: category,
+        selectedUnits,
+        unitDecimals: allowDecimals,
+        unitDirection: direction,
+        fontSize: existingSlot?.fontSize || "medium",
+        items
+      };
+    }
+
     if (type === "division") {
       const count = Math.max(2, Number(existingSlot?.count) || 6);
       // minNum / maxNum styrer divisor (gangetabellen, f.eks. 2–10)
@@ -1699,6 +1970,103 @@ if (type === "vertical_div") {
       });
 
       return { type: "neighbors", count, neighborCount, givenPos, minNum: minVal, maxNum: maxVal, items: [...kept, ...extra], fontSize: existingSlot?.fontSize || "medium" };
+    }
+
+if (type === "number_line") {
+      const nlLines = Math.min(3, Math.max(1, Number(existingSlot?.nlLines ?? 1)));
+      const nlBoxes = Math.min(5, Math.max(1, Number(existingSlot?.nlBoxes ?? 3)));
+      const nlStep = Math.max(1, Number(existingSlot?.nlStep ?? 1));
+      const nlStart = existingSlot?.nlStart !== undefined ? Number(existingSlot.nlStart) : 0;
+      let nlEnd = existingSlot?.nlEnd !== undefined ? Number(existingSlot.nlEnd) : 20;
+      if (nlEnd <= nlStart) nlEnd = nlStart + nlStep * 10;
+
+      const totalSteps = Math.max(2, Math.round((nlEnd - nlStart) / nlStep));
+      const adjustedEnd = nlStart + totalSteps * nlStep;
+
+      const nlLabels = ["ends", "every5", "every10", "all"].includes(existingSlot?.nlLabels)
+        ? existingSlot.nlLabels
+        : "ends";
+      const nlMode = ["write_num", "draw_line"].includes(existingSlot?.nlMode)
+        ? existingSlot.nlMode
+        : "write_num";
+
+      // Behold eksisterende tallinjer hvis innstillingene fortsatt passer og forceNew ikke er trykket
+      const kept = prevItems
+        .filter(
+          (ln) =>
+            ln &&
+            ln.start === nlStart &&
+            ln.end === adjustedEnd &&
+            ln.step === nlStep &&
+            Array.isArray(ln.targets) &&
+            ln.targets.length === nlBoxes
+        )
+        .slice(0, nlLines)
+        .map((ln) => {
+          // Oppdater boksposisjon hvis brukeren bytter mellom "write_num" og "draw_line"
+          const sortedByTick = [...ln.targets].sort((a, b) => a.tickIdx - b.tickIdx);
+          const targets = ln.targets.map((t) => {
+            const rankIdx = sortedByTick.findIndex((x) => x.tickIdx === t.tickIdx);
+            const boxPct =
+              nlMode === "draw_line"
+                ? ((rankIdx + 0.7) / (ln.targets.length + 0.4)) * 100
+                : t.tickPct;
+            return { ...t, boxPct };
+          });
+          return { ...ln, targets };
+        });
+
+      const allIndices = [];
+      for (let i = 1; i < totalSteps; i++) allIndices.push(i);
+      const pool = allIndices.length >= nlBoxes ? allIndices : Array.from({ length: totalSteps + 1 }, (_, i) => i);
+
+      const needed = nlLines - kept.length;
+      const extra = Array.from({ length: needed }, () => {
+        const shuffled = [...pool].sort(() => Math.random() - 0.5);
+        const picked = shuffled.slice(0, Math.min(nlBoxes, pool.length)).sort((a, b) => a - b);
+
+        const targets = picked.map((tickIdx, idx) => {
+          const value = nlStart + tickIdx * nlStep;
+          const tickPct = (tickIdx / totalSteps) * 100;
+          const boxPct =
+            nlMode === "draw_line"
+              ? ((idx + 0.7) / (picked.length + 0.4)) * 100
+              : tickPct;
+          return { tickIdx, value, tickPct, boxPct };
+        });
+
+        // Stokk tallene på toppen når eleven skal tegne strek selv
+        if (nlMode === "draw_line" && targets.length > 1) {
+          const vals = targets.map((t) => t.value);
+          vals.push(vals.shift());
+          targets.forEach((t, i) => {
+            t.value = vals[i];
+            t.tickIdx = Math.round((t.value - nlStart) / nlStep);
+            t.tickPct = (t.tickIdx / totalSteps) * 100;
+          });
+        }
+
+        return {
+          start: nlStart,
+          end: adjustedEnd,
+          step: nlStep,
+          totalSteps,
+          targets
+        };
+      });
+
+      return {
+        type: "number_line",
+        nlLines,
+        nlStart,
+        nlEnd: adjustedEnd,
+        nlStep,
+        nlLabels,
+        nlMode,
+        nlBoxes,
+        items: [...kept, ...extra],
+        fontSize: existingSlot?.fontSize || "medium"
+      };
     }
 
 if (type === "sequences") {
@@ -2136,11 +2504,14 @@ const limits = {
         sequences: [2, 12],
         number_words: [2, 12],
         even_odd: [2, 20],
-vertical_mult: [2, 16],
-division: [2, 18],
-vertical_div: [2, 12],
-        equations: [2, 16]
+        vertical_mult: [2, 16],
+        division: [2, 18],
+        vertical_div: [2, 12],
+        equations: [2, 16],
+        units: [2, 16],
+        clock: [2, 12]
       };
+
       const [minVal, maxVal] = limits[slot.type] || [2, 16];
 
       const defaultRanges = {
@@ -2229,8 +2600,51 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
             </select>
           </div>
         `;
+      } else if (slot.type === "number_line") {
+        extraControls = `
+          <div class="inline-control">
+            <label>Antall tallinjer (1–3):</label>
+            <input type="number" min="1" max="3" value="${slot.nlLines ?? 1}" data-maction="nl-lines" data-mslot="${idx}" />
+          </div>
+          <div class="inline-control">
+            <label>Start – Slutt:</label>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <input type="number" min="0" max="9999" value="${slot.nlStart ?? 0}" data-maction="nl-start" data-mslot="${idx}" style="width:62px;" />
+              <span>–</span>
+              <input type="number" min="1" max="9999" value="${slot.nlEnd ?? 20}" data-maction="nl-end" data-mslot="${idx}" style="width:62px;" />
+            </div>
+          </div>
+          <div class="inline-control">
+            <label>Hver strek står for:</label>
+            <select data-maction="nl-step" data-mslot="${idx}">
+              ${[1, 2, 5, 10, 20, 25, 50, 100]
+                .map((s) => `<option value="${s}" ${(slot.nlStep ?? 1) == s ? "selected" : ""}>${s}</option>`)
+                .join("")}
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Tall på tallinjen:</label>
+            <select data-maction="nl-labels" data-mslot="${idx}">
+              <option value="ends" ${(slot.nlLabels ?? "ends") === "ends" ? "selected" : ""}>Kun start og slutt</option>
+              <option value="every5" ${slot.nlLabels === "every5" ? "selected" : ""}>Hver 5. strek</option>
+              <option value="every10" ${slot.nlLabels === "every10" ? "selected" : ""}>Hver 10. strek</option>
+              <option value="all" ${slot.nlLabels === "all" ? "selected" : ""}>Alle streker</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Oppgavetype:</label>
+            <select data-maction="nl-mode" data-mslot="${idx}">
+              <option value="write_num" ${(slot.nlMode ?? "write_num") === "write_num" ? "selected" : ""}>Skriv tall i rutene</option>
+              <option value="draw_line" ${slot.nlMode === "draw_line" ? "selected" : ""}>Tegn strek til tallinja</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Antall tall (1–5):</label>
+            <input type="number" min="1" max="5" value="${slot.nlBoxes ?? 3}" data-maction="nl-boxes" data-mslot="${idx}" />
+          </div>
+        `;
 
-} else if (slot.type === "vertical_mult") {
+      } else if (slot.type === "vertical_mult") {
      const f1Digits = slot.f1Digits || 2;
      const f1Min = slot.f1Min !== undefined ? slot.f1Min : 12;
      const f1Max = slot.f1Max !== undefined ? slot.f1Max : 99;
@@ -2279,6 +2693,95 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
        </div>
      `;
 
+} else if (slot.type === "clock") {
+        const cMode = slot.clockMode || "read_analog_single";
+        const cStep = Number(slot.clockStep) || 15;
+        const cPeriod = slot.clockPeriod || "day";
+        extraControls = `
+          <div class="inline-control">
+            <label>Oppgavetype:</label>
+            <select data-maction="clock-mode" data-mslot="${idx}">
+              <option value="read_analog_single" ${cMode === "read_analog_single" ? "selected" : ""}>Analog klokke → skriv 1 digitalt svar</option>
+              <option value="read_analog_both" ${cMode === "read_analog_both" ? "selected" : ""}>Analog klokke → skriv dag + kveld</option>
+              <option value="draw_hands" ${cMode === "draw_hands" ? "selected" : ""}>Analog uten visere → tegn visere (tall)</option>
+              <option value="text_to_analog" ${cMode === "text_to_analog" ? "selected" : ""}>Klokkeslett med tekst → tegn visere</option>
+              <option value="mixed_to_analog" ${cMode === "mixed_to_analog" ? "selected" : ""}>Blandet (tekst og tall) → tegn visere</option>
+              <option value="text_to_digital" ${cMode === "text_to_digital" ? "selected" : ""}>Klokkeslett med tekst → skriv tall</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Presisjon:</label>
+            <select data-maction="clock-step" data-mslot="${idx}">
+              <option value="60" ${cStep === 60 ? "selected" : ""}>Kun hele timer</option>
+              <option value="30" ${cStep === 30 ? "selected" : ""}>Hele og halve timer</option>
+              <option value="15" ${cStep === 15 ? "selected" : ""}>Kvarter (15 min)</option>
+              <option value="5" ${cStep === 5 ? "selected" : ""}>Hvert 5. minutt</option>
+            </select>
+          </div>
+          ${cMode !== "read_analog_both" ? `
+            <div class="inline-control">
+              <label>Tid på døgnet:</label>
+              <select data-maction="clock-period" data-mslot="${idx}">
+                <option value="day" ${cPeriod === "day" ? "selected" : ""}>Dag / formiddag (01–12)</option>
+                <option value="evening" ${cPeriod === "evening" ? "selected" : ""}>Ettermiddag / kveld (13–00)</option>
+                <option value="mixed" ${cPeriod === "mixed" ? "selected" : ""}>Blandet dag og kveld</option>
+              </select>
+            </div>
+          ` : ""}
+        `;
+
+} else if (slot.type === "units") {
+        const uCat = slot.unitCategory || "length";
+        const uDecimals = Boolean(slot.unitDecimals);
+        const uDir = slot.unitDirection || "both";
+        const unitOptionsByCat = {
+          length: ["mm", "cm", "dm", "m", "km", "mil"],
+          mass: ["g", "hg", "kg", "tonn"],
+          time: ["sekunder", "minutter", "timer", "døgn", "dager", "uker", "mnd", "år"]
+        };
+        const availableUnits = unitOptionsByCat[uCat] || unitOptionsByCat.length;
+        const selectedUnits = Array.isArray(slot.selectedUnits) ? slot.selectedUnits : availableUnits;
+
+        extraControls = `
+          <div class="inline-control">
+            <label>Kategori:</label>
+            <select data-maction="unit-category" data-mslot="${idx}">
+              <option value="length" ${uCat === "length" ? "selected" : ""}>Lengde (mm–mil)</option>
+              <option value="mass" ${uCat === "mass" ? "selected" : ""}>Masse / vekt (g–tonn)</option>
+              <option value="time" ${uCat === "time" ? "selected" : ""}>Tid (sekunder–år)</option>
+            </select>
+          </div>
+          <div style="width:100%; display:flex; flex-direction:column; gap:4px; margin-top:2px;">
+            <label style="font-size:0.8rem; color:#cbd5e1;">Velg enheter (minst 2):</label>
+            <div style="display:flex; flex-wrap:wrap; gap:6px 10px;">
+              ${availableUnits
+                .map(
+                  (u) => `
+                  <label class="checkbox-row" style="font-size:0.8rem; font-weight:500;">
+                    <input type="checkbox" data-maction="unit-toggle" data-unitid="${u}" data-mslot="${idx}" ${selectedUnits.includes(u) ? "checked" : ""} />
+                    ${u}
+                  </label>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+          <div class="inline-control">
+            <label>Desimaler:</label>
+            <select data-maction="unit-decimals" data-mslot="${idx}">
+              <option value="off" ${!uDecimals ? "selected" : ""}>Uten desimaler (heltall)</option>
+              <option value="on" ${uDecimals ? "selected" : ""}>Med desimaler</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Retning:</label>
+            <select data-maction="unit-direction" data-mslot="${idx}">
+              <option value="both" ${uDir === "both" ? "selected" : ""}>Blandet (begge veier)</option>
+              <option value="to_smaller" ${uDir === "to_smaller" ? "selected" : ""}>Til mindre enhet (f.eks. m → cm)</option>
+              <option value="to_larger" ${uDir === "to_larger" ? "selected" : ""}>Til større enhet (f.eks. cm → m)</option>
+            </select>
+          </div>
+        `;
 
 } else if (slot.type === "division") {
   const dMode = slot.divMode || "standard";
@@ -2447,15 +2950,66 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
             </select>
           </div>
         `;
+      } else if (slot.type === "number_line") {
+        extraControls = `
+          <div class="inline-control">
+            <label>Antall tallinjer (1–3):</label>
+            <input type="number" min="1" max="3" value="${slot.nlLines ?? 1}" data-maction="nl-lines" data-mslot="${idx}" />
+          </div>
+          <div class="inline-control">
+            <label>Start – Slutt:</label>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <input type="number" min="0" max="9999" value="${slot.nlStart ?? 0}" data-maction="nl-start" data-mslot="${idx}" style="width:62px;" />
+              <span>–</span>
+              <input type="number" min="1" max="9999" value="${slot.nlEnd ?? 20}" data-maction="nl-end" data-mslot="${idx}" style="width:62px;" />
+            </div>
+          </div>
+          <div class="inline-control">
+            <label>Hver strek står for:</label>
+            <select data-maction="nl-step" data-mslot="${idx}">
+              ${[1, 2, 5, 10, 20, 25, 50, 100]
+                .map((s) => `<option value="${s}" ${(slot.nlStep ?? 1) == s ? "selected" : ""}>${s}</option>`)
+                .join("")}
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Tall på tallinjen:</label>
+            <select data-maction="nl-labels" data-mslot="${idx}">
+              <option value="ends" ${(slot.nlLabels ?? "ends") === "ends" ? "selected" : ""}>Kun start og slutt</option>
+              <option value="every5" ${slot.nlLabels === "every5" ? "selected" : ""}>Hver 5. strek</option>
+              <option value="every10" ${slot.nlLabels === "every10" ? "selected" : ""}>Hver 10. strek</option>
+              <option value="all" ${slot.nlLabels === "all" ? "selected" : ""}>Alle streker</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Oppgavetype:</label>
+            <select data-maction="nl-mode" data-mslot="${idx}">
+              <option value="write_num" ${(slot.nlMode ?? "write_num") === "write_num" ? "selected" : ""}>Skriv tall i rutene</option>
+              <option value="draw_line" ${slot.nlMode === "draw_line" ? "selected" : ""}>Tegn strek til tallinja</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Antall tall (1–5):</label>
+            <input type="number" min="1" max="5" value="${slot.nlBoxes ?? 3}" data-maction="nl-boxes" data-mslot="${idx}" />
+          </div>
+        `;
       }
 
-const showGeneralRange = slot.type !== "vertical_mult" && slot.type !== "vertical_div";
+      const showGeneralCount = slot.type !== "number_line";
+const showGeneralRange =
+        slot.type !== "vertical_mult" &&
+        slot.type !== "vertical_div" &&
+        slot.type !== "number_line" &&
+        slot.type !== "units" &&
+        slot.type !== "clock";
 
       controlsDiv.innerHTML = `
-        <div class="inline-control">
-          <label>Antall (${minVal}–${maxVal}):</label>
-          <input type="number" min="${minVal}" max="${maxVal}" value="${slot.count}" data-maction="math-count" data-mslot="${idx}" />
-        </div>
+        ${showGeneralCount ? `
+          <div class="inline-control">
+            <label>Antall (${minVal}–${maxVal}):</label>
+            <input type="number" min="${minVal}" max="${maxVal}" value="${slot.count}" data-maction="math-count" data-mslot="${idx}" />
+          </div>
+        ` : ""}
         ${showGeneralRange ? `
           <div class="inline-control">
             <label>Tallområde (min – maks):</label>
@@ -2712,6 +3266,116 @@ document.querySelector(".sidebar").addEventListener("input", (e) => {
     if (maction === "eq-opmode") {
       slot.opMode = e.target.value;
       currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
+if (maction === "nl-lines" || maction === "nl-boxes") {
+      if (e.target.value === "") return;
+      if (maction === "nl-lines") {
+        slot.nlLines = Math.min(3, Math.max(1, Number(e.target.value) || 1));
+      } else {
+        slot.nlBoxes = Math.min(5, Math.max(1, Number(e.target.value) || 1));
+      }
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("number_line", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "nl-start" || maction === "nl-end") {
+      if (e.target.value === "") return;
+      const val = Math.max(0, Number(e.target.value) || 0);
+      if (maction === "nl-start") slot.nlStart = val;
+      else slot.nlEnd = val;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("number_line", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "nl-step") {
+      slot.nlStep = Math.max(1, Number(e.target.value) || 1);
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("number_line", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "nl-labels") {
+      slot.nlLabels = e.target.value;
+      renderSheet();
+      return;
+    }
+
+    if (maction === "nl-mode") {
+      slot.nlMode = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("number_line", slot);
+      renderSheet();
+      return;
+    }
+
+if (maction === "clock-mode") {
+      const getStdCount = (m) => (m === "read_analog_both" ? 2 : m === "text_to_digital" ? 4 : 3);
+      const prevMode = slot.clockMode || "read_analog_single";
+      slot.clockMode = e.target.value;
+
+      if (slot.count === getStdCount(prevMode)) {
+        slot.count = getStdCount(slot.clockMode);
+      }
+
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("clock", slot);
+      renderAll();
+      return;
+    }
+
+    if (maction === "clock-step") {
+      slot.clockStep = Number(e.target.value) || 15;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("clock", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "clock-period") {
+      slot.clockPeriod = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("clock", slot);
+      renderSheet();
+      return;
+    }
+
+if (maction === "unit-category") {
+      slot.unitCategory = e.target.value;
+      delete slot.selectedUnits; // Tilbakestill til standardenheter for den nye kategorien
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("units", slot);
+      renderAll();
+      return;
+    }
+
+    if (maction === "unit-toggle") {
+      const unitId = e.target.dataset.unitid;
+      const current = Array.isArray(slot.selectedUnits) ? [...slot.selectedUnits] : [];
+      if (e.target.checked) {
+        if (!current.includes(unitId)) current.push(unitId);
+      } else {
+        if (current.length <= 2) {
+          e.target.checked = true; // Må ha minst 2 enheter valgt
+          return;
+        }
+        const pos = current.indexOf(unitId);
+        if (pos !== -1) current.splice(pos, 1);
+      }
+      slot.selectedUnits = current;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("units", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "unit-decimals") {
+      slot.unitDecimals = e.target.value === "on";
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("units", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "unit-direction") {
+      slot.unitDirection = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("units", slot);
       renderSheet();
       return;
     }
@@ -3382,6 +4046,170 @@ return `
       `;
     }
 
+if (slot.type === "clock") {
+      const mode = slot.clockMode || "read_analog_single";
+      const titles = {
+        read_analog_single: "Hva er klokka? Skriv digitalt klokkeslett under.",
+        read_analog_both: "Hva er klokka? Skriv både dag- og kveldsklokkeslett.",
+        draw_hands: "Tegn viserne på klokka.",
+        text_to_digital: "Skriv klokkeslettet med digitale tall.",
+        text_to_analog: "Les klokkeslettet og tegn viserne på klokka.",
+        mixed_to_analog: "Les klokkeslettet og tegn viserne på klokka."
+      };
+
+const renderAnalogClockSVG = (hour24, minute, showHands = true, isAnswerHands = false) => {
+        const hAngle = ((hour24 % 12) + minute / 60) * 30;
+        const mAngle = minute * 6;
+        const handColor = isAnswerHands ? "#dc2626" : "#000";
+
+        let ticks = "";
+        for (let i = 0; i < 60; i++) {
+          const isHour = i % 5 === 0;
+          const ang = (i * 6 * Math.PI) / 180;
+          const rOuter = 45;
+          const rInner = isHour ? 40.5 : 42.8;
+          const x1 = (50 + rOuter * Math.sin(ang)).toFixed(2);
+          const y1 = (50 - rOuter * Math.cos(ang)).toFixed(2);
+          const x2 = (50 + rInner * Math.sin(ang)).toFixed(2);
+          const y2 = (50 - rInner * Math.cos(ang)).toFixed(2);
+          ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${isHour ? 1.5 : 0.7}" />`;
+        }
+
+        let nums = "";
+        for (let n = 1; n <= 12; n++) {
+          const ang = (n * 30 * Math.PI) / 180;
+          const rNum = 33.5;
+          const nx = (50 + rNum * Math.sin(ang)).toFixed(2);
+          const ny = (50 - rNum * Math.cos(ang)).toFixed(2);
+          nums += `<text x="${nx}" y="${ny}" text-anchor="middle" dominant-baseline="central" class="clock-num">${n}</text>`;
+        }
+
+        const hands = showHands
+          ? `
+            <line x1="50" y1="50" x2="50" y2="27" stroke="${handColor}" stroke-width="3.2" stroke-linecap="round" transform="rotate(${hAngle} 50 50)" />
+            <line x1="50" y1="50" x2="50" y2="15" stroke="${handColor}" stroke-width="2" stroke-linecap="round" transform="rotate(${mAngle} 50 50)" />
+            <circle cx="50" cy="50" r="2.6" fill="${handColor}" />
+          `
+          : `<circle cx="50" cy="50" r="2.4" fill="#000" />`;
+
+return `
+          <svg viewBox="0 0 100 100" class="clock-svg" data-clock-trigger="1" title="Klikk for å stille klokka">
+            <circle cx="50" cy="50" r="46.5" fill="#fff" stroke="#000" stroke-width="2.2" />
+            ${ticks}
+            ${nums}
+            ${hands}
+          </svg>
+        `;
+      };
+      const renderDigitalSlot = (valStr, fieldName = "digital") => {
+        const [hh, mm] = String(valStr || "12:00").split(":");
+        return `
+          <div class="clock-digital-box" contenteditable="true" data-clock-field="${fieldName}">
+            <span class="clock-digit-field ${showAnswers ? "answer-filled" : ""}">${showAnswers ? hh : ""}</span>
+            <span class="clock-colon">:</span>
+            <span class="clock-digit-field ${showAnswers ? "answer-filled" : ""}">${showAnswers ? mm : ""}</span>
+          </div>
+        `;
+      };
+
+      if (mode === "text_to_digital") {
+        return `
+          <div class="sheet-section${taskSizeClass}">
+            <div class="section-title" contenteditable="true">${titles[mode]}</div>
+            <div class="clock-text-grid">
+              ${(slot.items || [])
+                .map(
+                  (it, itemIdx) => `
+                  <div class="clock-text-row" data-clock-idx="${itemIdx}">
+                    <span class="clock-text-prompt clock-edit" contenteditable="true" data-clock-field="text">${it.textLabel}</span>
+                    <span>=</span>
+                    ${renderDigitalSlot(it.digitalPrimary, "digital")}
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      const showHands = mode === "read_analog_single" || mode === "read_analog_both" || showAnswers;
+      const colsClass = mode === "read_analog_both" || activeSize === "large" || activeSize === "xlarge" ? "cols-2" : "cols-3";
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">${titles[mode]}</div>
+          <div class="clock-grid ${colsClass}">
+            ${(slot.items || [])
+              .map((it, itemIdx) => {
+                let underHtml = "";
+                if (mode === "read_analog_single") {
+                  underHtml = renderDigitalSlot(it.digitalPrimary, "digital");
+                } else if (mode === "read_analog_both") {
+                  underHtml = `
+                    <div class="clock-dual-answers">
+                      ${renderDigitalSlot(it.digitalDay, "digitalDay")}
+                      <span class="clock-slash">/</span>
+                      ${renderDigitalSlot(it.digitalNight, "digitalNight")}
+                    </div>
+                  `;
+                } else if (mode === "draw_hands") {
+                  underHtml = `<div class="clock-given-digital clock-edit" contenteditable="true" data-clock-field="digital">${it.digitalPrimary}</div>`;
+                } else if (mode === "text_to_analog") {
+                  underHtml = `<div class="clock-given-text clock-edit" contenteditable="true" data-clock-field="text">${it.textLabel}</div>`;
+                } else if (mode === "mixed_to_analog") {
+                  const useDigital = it.drawPromptType === "digital";
+                  underHtml = useDigital
+                    ? `<div class="clock-given-digital clock-edit" contenteditable="true" data-clock-field="digital">${it.digitalPrimary}</div>`
+                    : `<div class="clock-given-text clock-edit" contenteditable="true" data-clock-field="text">${it.textLabel}</div>`;
+                }
+
+                return `
+                  <div class="clock-card" data-clock-idx="${itemIdx}">
+                    ${renderAnalogClockSVG(it.hour24, it.minute, showHands, showAnswers && (mode === "draw_hands" || mode === "text_to_analog" || mode === "mixed_to_analog"))}
+                    ${underHtml}
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "units") {
+      const hasLongWords = (slot.items || []).some(
+        (it) => it.fromUnit.length > 5 || it.toUnit.length > 5
+      );
+      const colsClass =
+        activeSize === "large" || activeSize === "xlarge" || hasLongWords
+          ? "cols-2"
+          : "cols-3";
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Gjør om til riktig målenhet.</div>
+          <div class="units-grid ${colsClass}">
+            ${(slot.items || [])
+              .map(
+                (it, itemIdx) => `
+                <div class="unit-row" data-unit-idx="${itemIdx}">
+                  <span class="unit-given">
+                    <span class="unit-edit" contenteditable="true" data-unit-field="fromStr">${it.fromStr}</span>
+                    <span class="unit-edit" contenteditable="true" data-unit-field="fromUnit">${it.fromUnit}</span>
+                  </span>
+                  <span>=</span>
+                  <span class="unit-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-unit-field="toStr">${showAnswers ? it.toStr : ""}</span>
+                  <span class="unit-target unit-edit" contenteditable="true" data-unit-field="toUnit">${it.toUnit}</span>
+                </div>
+              `
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
     if (slot.type === "division") {
       const renderDivPart = (val, isBlank) => {
         if (!isBlank) return edNum(val);
@@ -3682,11 +4510,11 @@ if (slot.type === "vertical_div") {
       `;
     }
 
-    if (slot.type === "neighbors") {
+if (slot.type === "neighbors") {
       return `
         <div class="sheet-section${taskSizeClass}">
           <div class="section-title" contenteditable="true">Skriv nabotallene.</div>
-          <div class="neighbors-grid">
+          <div class="neighbors-grid ${slot.neighborCount === 1 ? "one-neighbor" : ""}">
             ${slot.items
               .map((item, idx) => {
                 const entry = typeof item === "number" ? { nums: [item - 1, item, item + 1], givenIndex: 1 } : item;
@@ -3702,6 +4530,114 @@ if (slot.type === "vertical_div") {
               })
               .join("")}
           </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "number_line") {
+      const mode = slot.nlMode || "write_num";
+      const labelMode = slot.nlLabels || "ends";
+      const defaultTitle =
+        mode === "draw_line"
+          ? "Tegn strek fra tallene til riktig sted på tallinjen."
+          : "Skriv riktige tall i rutene over tallinjen.";
+
+      const linesHtml = (slot.items || [])
+        .map((line, lineIdx) => {
+          const markerId = `nl-arrow-${lineIdx}-${Math.random().toString(36).slice(2, 6)}`;
+          let ticksSvg = "";
+          for (let i = 0; i <= line.totalSteps; i++) {
+            const x = (i / line.totalSteps) * 600;
+            const val = line.start + i * line.step;
+            const isEnd = i === 0 || i === line.totalSteps;
+            const isMajor = isEnd || i % 10 === 0 || (line.totalSteps <= 20 && i % 5 === 0);
+            const y1 = isMajor ? 27 : 30;
+            const y2 = isMajor ? 41 : 38;
+            const strokeW = isEnd ? 2.4 : isMajor ? 1.8 : 1.2;
+
+            let showLabel = false;
+            if (labelMode === "all") showLabel = true;
+            else if (labelMode === "every5" && (isEnd || i % 5 === 0)) showLabel = true;
+            else if (labelMode === "every10" && (isEnd || i % 10 === 0)) showLabel = true;
+            else if (labelMode === "ends" && isEnd) showLabel = true;
+
+            ticksSvg += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="#000" stroke-width="${strokeW}" />`;
+            if (showLabel) {
+              ticksSvg += `<text x="${x}" y="58" text-anchor="middle" class="nl-tick-label">${val}</text>`;
+            }
+          }
+
+          // Sorter fra venstre mot høyre og dytt boksene litt fra hverandre hvis de står for tett
+          const sortedTargets = [...line.targets]
+            .sort((a, b) => a.tickPct - b.tickPct)
+            .map((t) => ({ ...t }));
+
+          if (mode === "write_num" && sortedTargets.length > 1) {
+            const minGap = 11.5;
+            for (let i = 1; i < sortedTargets.length; i++) {
+              if (sortedTargets[i].boxPct - sortedTargets[i - 1].boxPct < minGap) {
+                sortedTargets[i].boxPct = sortedTargets[i - 1].boxPct + minGap;
+              }
+            }
+            const overflow = sortedTargets[sortedTargets.length - 1].boxPct - 100;
+            if (overflow > 0) {
+              sortedTargets[sortedTargets.length - 1].boxPct = 100;
+              for (let i = sortedTargets.length - 2; i >= 0; i--) {
+                if (sortedTargets[i + 1].boxPct - sortedTargets[i].boxPct < minGap) {
+                  sortedTargets[i].boxPct = Math.max(0, sortedTargets[i + 1].boxPct - minGap);
+                }
+              }
+            }
+          }
+
+          const boxesHtml = sortedTargets
+            .map((t) => {
+              const showNum = mode === "draw_line" || showAnswers;
+              const isAnswer = mode === "write_num" && showAnswers;
+              return `
+                <div class="nl-box ${isAnswer ? "answer-filled" : ""}" style="left: ${t.boxPct}%;">
+                  ${showNum ? t.value : ""}
+                </div>
+              `;
+            })
+            .join("");
+
+          const connectorsSvg = sortedTargets
+            .map((t) => {
+              const x1 = (t.boxPct / 100) * 600;
+              const x2 = (t.tickPct / 100) * 600;
+              if (mode === "write_num") {
+                return `<line x1="${x1}" y1="-3" x2="${x2}" y2="25" stroke="#000" stroke-width="1.6" marker-end="url(#${markerId})" />`;
+              }
+              if (mode === "draw_line" && showAnswers) {
+                return `<line x1="${x1}" y1="-3" x2="${x2}" y2="31" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3" />`;
+              }
+              return "";
+            })
+            .join("");
+
+          return `
+            <div class="nl-item">
+              <div class="nl-boxes-layer">${boxesHtml}</div>
+              <svg class="nl-svg" viewBox="0 0 600 66">
+                <defs>
+                  <marker id="${markerId}" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+                    <path d="M0,0.6 L5.2,3 L0,5.4 Z" fill="#000" />
+                  </marker>
+                </defs>
+                ${connectorsSvg}
+                <line x1="0" y1="34" x2="600" y2="34" stroke="#000" stroke-width="2.2" />
+                ${ticksSvg}
+              </svg>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">${defaultTitle}</div>
+          <div class="nl-list">${linesHtml}</div>
         </div>
       `;
     }
@@ -4463,15 +5399,23 @@ sheetContainer.addEventListener("focusin", (e) => {
   });
 
 
-// Enter bekrefter redigering av tall og ordkjeder i stedet for å lage linjeskift
-  sheetContainer.addEventListener("keydown", (e) => {
-    const confirmEl = e.target.closest('.editable-num, [data-bind="ordkjede-rute"], [data-bind="ordkjede"]');
+sheetContainer.addEventListener("keydown", (e) => {
+    const confirmEl = e.target.closest('.editable-num, .unit-edit, .unit-blank, .clock-edit, .clock-digital-box, [data-bind="ordkjede-rute"], [data-bind="ordkjede"]');
     if (!confirmEl) return;
     if (e.key === "Enter") {
       e.preventDefault();
       confirmEl.blur();
     }
   });
+
+const getMathSlotFromEl = (node) => {
+    const section = node.closest(".sheet-section");
+    const mathContainer = section?.closest(".math-slots-container");
+    if (!mathContainer) return null;
+    const visibleMathSlots = currentTest.mathSlots.filter((s) => s && s.type !== "none");
+    const slotIdx = Array.from(mathContainer.children).indexOf(section);
+    return visibleMathSlots[slotIdx] || null;
+  };
 
   // Lagre manuelle redigeringer på arket tilbake i datamodellen
   sheetContainer.addEventListener("focusout", (e) => {
@@ -4497,7 +5441,7 @@ sheetContainer.addEventListener("focusin", (e) => {
       return;
     }
 
-// 0b. Vanlige ordkjeder (uten ruter): lagre ordene delt på mellomrom
+    // 0b. Vanlige ordkjeder (uten ruter): lagre ordene delt på mellomrom
     if (el.dataset.bind === "ordkjede") {
       const sIdx = Number(el.dataset.slot);
       const iIdx = Number(el.dataset.item);
@@ -4517,21 +5461,12 @@ sheetContainer.addEventListener("focusin", (e) => {
       return;
     }
 
-    const getMathSlotFromEl = (node) => {
-      const section = node.closest(".sheet-section");
-      const mathContainer = section?.closest(".math-slots-container");
-      if (!mathContainer) return null;
-      const visibleMathSlots = currentTest.mathSlots.filter((s) => s && s.type !== "none");
-      const slotIdx = Array.from(mathContainer.children).indexOf(section);
-      return visibleMathSlots[slotIdx] || null;
-    };
-
     const parseDigits = (node, maxLen = 4) => {
       const clean = node.textContent.replace(/\D/g, "").slice(0, maxLen);
       return clean === "" ? null : Number(clean);
     };
 
-// 1. Tallrekker: beregn hele rekken ut fra de rutene som har synlige tall
+    // 1. Tallrekker: beregn hele rekken ut fra de rutene som har synlige tall
     const seqRow = el.closest(".number-sequence");
     if (seqRow) {
       const section = seqRow.closest(".sheet-section");
@@ -4660,7 +5595,7 @@ sheetContainer.addEventListener("focusin", (e) => {
       return;
     }
 
-// 7. Partall og oddetall
+    // 7. Partall og oddetall
     if (el.dataset.eoIdx !== undefined) {
       const slot = getMathSlotFromEl(el);
       const idx = Number(el.dataset.eoIdx);
@@ -4722,7 +5657,7 @@ sheetContainer.addEventListener("focusin", (e) => {
           };
 
           slot.items[idx] = toWords(num);
-} else {
+        } else {
           slot.items[idx] = raw;
         }
       }
@@ -4765,10 +5700,200 @@ sheetContainer.addEventListener("focusin", (e) => {
       renderSheet();
       return;
     }
+
+    // 11. Målenheter
+    if (el.dataset.unitField) {
+      const row = el.closest(".unit-row");
+      const slot = getMathSlotFromEl(el);
+      const itemIdx = Number(row?.dataset.unitIdx);
+      const item = slot?.items?.[itemIdx];
+      const field = el.dataset.unitField;
+      const rawText = el.textContent.trim();
+
+      const UNIT_FACTORS = {
+        mm: 1, cm: 10, dm: 100, m: 1000, km: 1000000, mil: 10000000,
+        g: 1, hg: 100, kg: 1000, tonn: 1000000,
+        sekunder: 1, sek: 1, s: 1,
+        minutter: 60, min: 60,
+        timer: 3600, time: 3600, t: 3600, h: 3600,
+        døgn: 86400, dager: 86400, dag: 86400,
+        uker: 604800, uke: 604800,
+        mnd: 2592000, måneder: 2592000,
+        år: 31536000
+      };
+
+      if (item && rawText !== "") {
+        if (field === "toStr") {
+          item.toStr = rawText;
+        } else {
+          if (field === "fromStr") {
+            item.fromStr = rawText;
+          } else if (field === "fromUnit") {
+            item.fromUnit = rawText;
+            item.fromId = rawText.toLowerCase();
+          } else if (field === "toUnit") {
+            item.toUnit = rawText;
+            item.toId = rawText.toLowerCase();
+          }
+
+          // Regn ut nytt fasitsvar automatisk hvis tall og enheter er gyldige
+          const numVal = parseFloat(String(item.fromStr).replace(/\s+/g, "").replace(",", "."));
+          const fFrom = UNIT_FACTORS[String(item.fromUnit).toLowerCase()];
+          const fTo = UNIT_FACTORS[String(item.toUnit).toLowerCase()];
+
+          if (!Number.isNaN(numVal) && fFrom && fTo) {
+            const converted = (numVal * fFrom) / fTo;
+            const rounded = Math.round(converted * 1000) / 1000;
+            item.toStr = String(rounded).replace(".", ",");
+          }
+        }
+      }
+      renderSheet();
+      return;
+    }
+
+    // 12. Klokka: rediger klokkeslett (tall eller norsk tekst) rett på arket
+    if (el.dataset.clockField) {
+      const container = el.closest("[data-clock-idx]");
+      const slot = getMathSlotFromEl(el);
+      const itemIdx = Number(container?.dataset.clockIdx);
+      const item = slot?.items?.[itemIdx];
+      const raw = el.textContent.trim().toLowerCase();
+
+      const formatNorwegianClockText = (hour24, minute) => {
+        const hourNames = ["tolv", "ett", "to", "tre", "fire", "fem", "seks", "sju", "åtte", "ni", "ti", "elleve"];
+        const minNames = { 5: "fem", 10: "ti", 15: "kvart", 20: "tjue", 25: "fem på halv" };
+        const curH = hourNames[hour24 % 12];
+        const nextH = hourNames[(hour24 + 1) % 12];
+
+        if (minute === 0) return `klokka ${curH}`;
+        if (minute === 15) return `kvart over ${curH}`;
+        if (minute === 30) return `halv ${nextH}`;
+        if (minute === 45) return `kvart på ${nextH}`;
+        if (minute === 25) return `fem på halv ${nextH}`;
+        if (minute === 35) return `fem over halv ${nextH}`;
+        if (minute < 30 && minNames[minute]) return `${minNames[minute]} over ${curH}`;
+        if (minute > 30 && minNames[60 - minute]) return `${minNames[60 - minute]} på ${nextH}`;
+        return `${minute} over ${curH}`;
+      };
+
+      const parseClockInput = (txt, fallbackIsEvening) => {
+        // 1) Sjekk tallformat: "14:30", "14.30", "1430", "9:15", "8"
+        const numMatch = txt.match(/^(\d{1,2})(?:[:.](\d{2}))?$/) || txt.match(/^(\d{2})(\d{2})$/);
+        if (numMatch) {
+          const h = Number(numMatch[1]);
+          const m = numMatch[2] !== undefined ? Number(numMatch[2]) : 0;
+          if (h >= 0 && h <= 24 && m >= 0 && m <= 59) {
+            return { hour24: h === 24 ? 0 : h, minute: m };
+          }
+        }
+
+        // 2) Sjekk norsk tekst: f.eks. "kvart på tre", "halv sju", "fem over halv fire", "klokka ni"
+        const hourMap = {
+          tolv: 0, "12": 0,
+          ett: 1, en: 1, "1": 1,
+          to: 2, "2": 2,
+          tre: 3, "3": 3,
+          fire: 4, "4": 4,
+          fem: 5, "5": 5,
+          seks: 6, "6": 6,
+          sju: 7, syv: 7, "7": 7,
+          åtte: 8, "8": 8,
+          ni: 9, "9": 9,
+          ti: 10, "10": 10,
+          elleve: 11, "11": 11
+        };
+
+        const cleaned = txt.replace(/^klokka\s+/, "").trim();
+        let hBase = null;
+        let mVal = 0;
+        let shiftBackHour = false;
+
+        let m;
+        if ((m = cleaned.match(/^fem på halv\s+(\S+)$/))) {
+          mVal = 25; shiftBackHour = true; hBase = hourMap[m[1]];
+        } else if ((m = cleaned.match(/^fem over halv\s+(\S+)$/))) {
+          mVal = 35; shiftBackHour = true; hBase = hourMap[m[1]];
+        } else if ((m = cleaned.match(/^halv\s+(\S+)$/))) {
+          mVal = 30; shiftBackHour = true; hBase = hourMap[m[1]];
+        } else if ((m = cleaned.match(/^kvart over\s+(\S+)$/))) {
+          mVal = 15; hBase = hourMap[m[1]];
+        } else if ((m = cleaned.match(/^kvart på\s+(\S+)$/))) {
+          mVal = 45; shiftBackHour = true; hBase = hourMap[m[1]];
+        } else if ((m = cleaned.match(/^(fem|ti|tjue|\d{1,2})\s+over\s+(\S+)$/))) {
+          const mWords = { fem: 5, ti: 10, tjue: 20 };
+          mVal = mWords[m[1]] ?? Number(m[1]);
+          hBase = hourMap[m[2]];
+        } else if ((m = cleaned.match(/^(fem|ti|tjue|\d{1,2})\s+på\s+(\S+)$/))) {
+          const mWords = { fem: 5, ti: 10, tjue: 20 };
+          mVal = 60 - (mWords[m[1]] ?? Number(m[1]));
+          shiftBackHour = true;
+          hBase = hourMap[m[2]];
+        } else if (hourMap[cleaned] !== undefined) {
+          hBase = hourMap[cleaned];
+          mVal = 0;
+        }
+
+        if (hBase !== null && hBase !== undefined && mVal >= 0 && mVal <= 59) {
+          let h12 = shiftBackHour ? (hBase + 11) % 12 : hBase % 12;
+          let hour24 = fallbackIsEvening
+            ? (h12 === 0 ? 0 : h12 + 12)
+            : (h12 === 0 ? 12 : h12);
+          return { hour24, minute: mVal };
+        }
+        return null;
+      };
+
+      if (item && raw !== "") {
+        const wasEvening = item.hour24 === 0 || item.hour24 > 12;
+        const parsed = parseClockInput(raw, wasEvening);
+        if (parsed) {
+          const { hour24, minute } = parsed;
+          const dayH = hour24 === 0 ? 12 : hour24 > 12 ? hour24 - 12 : hour24;
+          const nightH = hour24 === 12 ? 0 : hour24 < 12 ? hour24 + 12 : hour24;
+          const pad = (n) => String(n).padStart(2, "0");
+
+          item.hour24 = hour24;
+          item.minute = minute;
+          item.digitalPrimary = `${pad(hour24)}:${pad(minute)}`;
+          item.digitalDay = `${pad(dayH)}:${pad(minute)}`;
+          item.digitalNight = `${pad(nightH)}:${pad(minute)}`;
+          item.textLabel = formatNorwegianClockText(hour24, minute);
+        }
+      }
+      renderSheet();
+      return;
+    }
   });
 
+  // Klikk på selve urskiven for å skrive inn nytt klokkeslett (f.eks. "14:30" eller "halv fire")
+  sheetContainer.addEventListener("click", (e) => {
+    const svgEl = e.target.closest('[data-clock-trigger="1"]');
+    if (!svgEl) return;
 
-function renderAll() {
+    const card = svgEl.closest("[data-clock-idx]");
+    const slot = getMathSlotFromEl(svgEl);
+    const itemIdx = Number(card?.dataset.clockIdx);
+    const item = slot?.items?.[itemIdx];
+    if (!card || !item || card.querySelector(".clock-svg-editor")) return;
+
+    card.style.position = "relative";
+    const editor = document.createElement("div");
+    editor.className = "clock-svg-editor clock-edit";
+    editor.contentEditable = "true";
+    editor.dataset.clockField = "svg";
+    editor.textContent = item.digitalPrimary || "12:00";
+    card.appendChild(editor);
+
+    editor.focus();
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  });
+
+  function renderAll() {
     renderSidebarSlots();
     renderMathSidebarSlots();
     renderTopToolbar();

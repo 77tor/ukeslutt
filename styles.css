@@ -304,9 +304,10 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .a4-page.font-trykkskrift .number-sequence .seq-cell, .font-trykkskrift .number-sequence .seq-cell { line-height: 1; padding-top: 0.22em; }
 
 /* Nabotall */
-.neighbors-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; align-items: center; margin-top: 8px; }
-.neighbor-group { display: inline-flex; align-items: center; }
-.neighbor-box { display: inline-flex; align-items: center; justify-content: center; min-width: 54px; height: 44px; padding: 0 8px; border: 2px solid #000; margin-left: -2px; font-weight: 600; background-color: #fff; }
+.neighbors-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(130px * var(--font-scale)), 1fr)); gap: calc(10px * var(--font-scale)) calc(12px * var(--font-scale)); align-items: center; margin-top: 8px; }
+.neighbors-grid.one-neighbor { grid-template-columns: repeat(auto-fit, minmax(calc(88px * var(--font-scale)), 1fr)); }
+.neighbor-group { display: inline-flex; align-items: center; justify-self: start; }
+.neighbor-box { display: inline-flex; align-items: center; justify-content: center; min-width: calc(42px * var(--font-scale)); height: calc(34px * var(--font-scale)); padding: calc(3px * var(--font-scale)) calc(6px * var(--font-scale)) 0; border: 2px solid #000; margin-left: -2px; font-size: calc(1.45rem * var(--font-scale)); line-height: 1; font-weight: 600; background-color: #fff; }
 .neighbor-box:first-child { margin-left: 0; }
 .neighbor-box.given { background-color: #f1f5f9; font-weight: 700; }
 
@@ -434,7 +435,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .verb-wordbox-title { font-weight: 400; font-size: calc(1.1rem * var(--font-scale)); margin-bottom: 6px; text-decoration: underline; }
 .verb-wordbox-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: calc(1.25rem * var(--font-scale)); font-weight: 400; }
 
-/* Norsk oppstilt divisjon (36 : 3 = 12 med utregning nedover) */
+/* Oppstilt divisjon (36 : 3 = 12 med utregning nedover) */
 .vertical-div-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 26px; margin-top: 8px; }
 .vertical-div-grid.cols-3 { grid-template-columns: repeat(3, 1fr); gap: 20px 18px; }
 .vertical-div-problem { display: flex; flex-direction: column; align-items: flex-start; font-size: calc(1.2rem * var(--font-scale)); }
@@ -457,7 +458,7 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .vdiv-rest-label { margin-left: 6px; font-weight: 600; white-space: nowrap; }
 
 
-/* Norsk oppstilt multiplikasjon (63 · 14 med strek under) */
+/* Oppstilt multiplikasjon (63 · 14 med strek under) */
 .vertical-mult-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 26px; margin-top: 6px; }
 .vertical-mult-problem { display: flex; flex-direction: column; align-items: flex-start; font-size: calc(1.2rem * var(--font-scale)); }
 .vmult-carries { min-height: 1.25em; font-size: 0.72em; color: #dc2626; font-weight: 600; padding-left: 4px; display: inline-flex; gap: 5px; align-items: flex-end; }
@@ -480,6 +481,48 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .vmult-plus, .vmult-eq { position: absolute; left: 0; }
 .vmult-ans-final { position: relative; padding-left: 22px; color: #dc2626; font-weight: 700; border-bottom: 4px double #dc2626; padding-bottom: 2px; display: flex; justify-content: flex-end; width: 100%; }
 
+/* Tallinje */
+.nl-list { display: flex; flex-direction: column; gap: calc(14px * var(--font-scale)); margin-top: 6px; }
+.nl-item { position: relative; width: 100%; padding: 0 22px; box-sizing: border-box; }
+.nl-boxes-layer { position: relative; height: calc(30px * var(--font-scale)); width: 100%; }
+.nl-box { position: absolute; top: 0; transform: translateX(-50%); min-width: calc(38px * var(--font-scale)); height: calc(30px * var(--font-scale)); padding: calc(3px * var(--font-scale)) 6px 0; border: 2px solid #000; background: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: calc(1.15rem * var(--font-scale)); font-weight: 700; line-height: 1; box-sizing: border-box; z-index: 2; }
+.nl-box.answer-filled { color: #dc2626; }
+.nl-svg { display: block; width: 100%; height: auto; overflow: visible; margin-top: -2px; }
+.nl-tick-label { font-size: 14px; font-weight: 600; fill: #000; font-family: inherit; }
+
+/* Klokka */
+.clock-grid { display: grid; gap: calc(16px * var(--font-scale)) calc(14px * var(--font-scale)); margin-top: 8px; justify-items: center; }
+.clock-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.clock-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.clock-card { display: flex; flex-direction: column; align-items: center; gap: calc(8px * var(--font-scale)); }
+.clock-svg { width: calc(116px * var(--font-scale)); height: calc(116px * var(--font-scale)); display: block; }
+.clock-num { font-size: 9.5px; font-weight: 700; fill: #000; font-family: inherit; }
+.clock-digital-box { display: inline-flex; align-items: center; gap: 3px; }
+.clock-digit-field { display: inline-flex; align-items: center; justify-content: center; width: calc(32px * var(--font-scale)); height: calc(26px * var(--font-scale)); border: 1.8px solid #000; background: #fff; font-size: calc(1.05rem * var(--font-scale)); font-weight: 700; line-height: 1; }
+.clock-digit-field.answer-filled { color: #dc2626; }
+.clock-colon { font-weight: 800; font-size: calc(1.1rem * var(--font-scale)); }
+.clock-dual-answers { display: inline-flex; align-items: center; gap: 5px; }
+.clock-slash { font-weight: 700; font-size: calc(1.1rem * var(--font-scale)); }
+.clock-given-digital { font-size: calc(1.2rem * var(--font-scale)); font-weight: 700; letter-spacing: 0.04em; padding: 2px 10px; border: 1.5px solid #cbd5e1; border-radius: 4px; }
+.clock-given-text { font-size: calc(1.05rem * var(--font-scale)); font-weight: 600; text-align: center; max-width: calc(155px * var(--font-scale)); line-height: 1.25; }
+.clock-text-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(12px * var(--font-scale)) calc(28px * var(--font-scale)); margin-top: 8px; }
+.clock-text-row { display: flex; align-items: center; justify-content: flex-start; gap: calc(8px * var(--font-scale)); font-size: calc(1.08rem * var(--font-scale)); }
+.clock-text-prompt { font-weight: 500; }
+.clock-text-prompt::first-letter { text-transform: uppercase; }
+.clock-edit, .clock-digital-box { outline: none; border-radius: 4px; }
+.clock-edit:focus, .clock-digital-box:focus { background: rgba(59, 130, 246, 0.12); outline: 1px dashed #3b82f6; }
+.clock-svg { cursor: pointer; }
+.clock-svg-editor { position: absolute; top: 38px; left: 50%; transform: translateX(-50%); background: #fff; border: 2px solid #3b82f6; border-radius: 6px; padding: 3px 8px; font-size: 0.95rem; font-weight: 700; min-width: 68px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.18); z-index: 10; outline: none; }
+@media print { .clock-svg-editor { display: none !important; } }
+
+/* Målenheter */
+.units-grid { display: grid; gap: calc(12px * var(--font-scale)) calc(20px * var(--font-scale)); margin-top: 8px; }
+.units-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.units-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.unit-row { display: flex; align-items: center; justify-content: flex-start; gap: calc(6px * var(--font-scale)); font-size: calc(1.05rem * var(--font-scale)); }
+.unit-given, .unit-target { font-weight: 500; white-space: nowrap; }
+.unit-blank { display: inline-flex; align-items: flex-end; justify-content: center; min-width: calc(48px * var(--font-scale)); height: calc(22px * var(--font-scale)); border-bottom: 1.8px solid #000; font-weight: 700; line-height: 1; padding-bottom: 2px; box-sizing: border-box; }
+.unit-blank.answer-filled { color: #dc2626; }
 
 /* 7. UTSKRIFTSREGLER */
 @page { size: A4; margin: 0; }
