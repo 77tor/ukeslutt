@@ -17,7 +17,7 @@ const TASK_TYPES = [
 const MATH_TASK_TYPES = [
     { id: "none", label: "🚫 Ingen oppgave (Skjul)" },
 
-    { divider: true, label: "── De fire regneartene ──" },
+    { divider: true, label: "── Hoderegning ──" },
 
     { id: "horizontal_add", label: "Addisjon på linje" },
     { id: "horizontal_sub", label: "Subtraksjon på linje" },
