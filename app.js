@@ -17,15 +17,23 @@ const TASK_TYPES = [
 const MATH_TASK_TYPES = [
     { id: "none", label: "🚫 Ingen oppgave (Skjul)" },
 
+    { divider: true, label: "── De fire regneartene ──" },
 
     { id: "horizontal_add", label: "Addisjon på linje" },
     { id: "horizontal_sub", label: "Subtraksjon på linje" },
+    { id: "multiplication", label: "Multiplikasjon på linje" },
+    { id: "division", label: "Divisjon på linje" },
+
+    { divider: true, label: "── Oppstilt regning ──" },
+
     { id: "vertical_add", label: "Oppstilt addisjon" },
     { id: "vertical_sub", label: "Oppstilt subtraksjon" },
+    { id: "vertical_mult", label: "Oppstilt multiplikasjon" },
+    { id: "vertical_div", label: "Oppstilt divisjon" },
+
+    { divider: true, label: "── Tall og mønster ──" },
 
     { id: "repeated_add", label: "Gjentatt addisjon" },
-    { id: "multiplication", label: "Multiplikasjon" },
-
     { id: "place_value", label: "Tiere og enere" },
     { id: "equations", label: "Likhetstegn (Finn manglende tall)" },
     { id: "neighbors", label: "Nabotall" },
@@ -40,6 +48,9 @@ const MATH_TASK_TYPES = [
     horizontal_sub: "Subtraksjon",
     repeated_add: "Gjentatt addisjon",
     multiplication: "Multiplikasjon",
+    vertical_mult: "Oppstilt multiplikasjon",
+    division: "Divisjon",
+    vertical_div: "Oppstilt divisjon",
     vertical_add: "Oppstilt addisjon",
     vertical_sub: "Oppstilt subtraksjon",
     neighbors: "Nabotall",
@@ -1351,6 +1362,242 @@ if (type === "repeated_add") {
       };
     }
 
+if (type === "vertical_mult") {
+      const count = Math.max(2, Number(existingSlot?.count) || 6);
+
+      // Faktor 1 (standard: 2 siffer, 12–99)
+      const f1Digits = [1, 2, 3].includes(Number(existingSlot?.f1Digits)) ? Number(existingSlot.f1Digits) : 2;
+      const f1Min = existingSlot?.f1Min !== undefined ? Math.max(1, Number(existingSlot.f1Min)) : 12;
+      const f1Max = existingSlot?.f1Max !== undefined ? Math.max(f1Min, Number(existingSlot.f1Max)) : 99;
+
+      // Faktor 2 (standard: 1 siffer, 2–9)
+      const f2Digits = [1, 2, 3].includes(Number(existingSlot?.f2Digits)) ? Number(existingSlot.f2Digits) : 1;
+      const f2Min = existingSlot?.f2Min !== undefined ? Math.max(1, Number(existingSlot.f2Min)) : 2;
+      const f2Max = existingSlot?.f2Max !== undefined ? Math.max(f2Min, Number(existingSlot.f2Max)) : 9;
+
+      const kept = prevItems
+        .filter((it) => it && it.a >= f1Min && it.a <= f1Max && it.b >= f2Min && it.b <= f2Max)
+        .slice(0, count);
+
+      const needed = count - kept.length;
+      const extra = Array.from({ length: needed }, () => ({
+        a: randInt(f1Min, f1Max),
+        b: randInt(f2Min, f2Max)
+      }));
+
+      return {
+        type: "vertical_mult",
+        count,
+        f1Digits,
+        f1Min,
+        f1Max,
+        f2Digits,
+        f2Min,
+        f2Max,
+        items: [...kept, ...extra],
+        fontSize: existingSlot?.fontSize || "medium"
+      };
+    }
+
+    if (type === "division") {
+      const count = Math.max(2, Number(existingSlot?.count) || 6);
+      // minNum / maxNum styrer divisor (gangetabellen, f.eks. 2–10)
+      const minDiv = existingSlot?.minNum !== undefined ? Math.max(1, Number(existingSlot.minNum)) : 2;
+      const maxDiv = existingSlot?.maxNum !== undefined ? Math.max(minDiv, Number(existingSlot.maxNum)) : 10;
+      const divMode = ["standard", "missing_dividend", "missing_divisor", "mixed"].includes(existingSlot?.divMode)
+        ? existingSlot.divMode
+        : "standard";
+
+      const pickBlankPos = () => {
+        if (divMode === "standard") return 2;
+        if (divMode === "missing_dividend") return 0;
+        if (divMode === "missing_divisor") return 1;
+        return randInt(0, 2);
+      };
+
+      const isBlankOk = (pos) => {
+        if (divMode === "standard") return pos === 2;
+        if (divMode === "missing_dividend") return pos === 0;
+        if (divMode === "missing_divisor") return pos === 1;
+        return true;
+      };
+
+      const kept = prevItems
+        .filter((it) => it && it.b >= minDiv && it.b <= maxDiv && it.quotient >= 1 && it.quotient <= 10 && isBlankOk(it.blankPos))
+        .slice(0, count);
+
+      const needed = count - kept.length;
+      const extra = Array.from({ length: needed }, () => {
+        const b = randInt(minDiv, maxDiv);
+        const quotient = randInt(1, 10);
+        const a = b * quotient;
+        return { a, b, quotient, blankPos: pickBlankPos() };
+      });
+
+      return {
+        type: "division",
+        count,
+        minNum: minDiv,
+        maxNum: maxDiv,
+        divMode,
+        items: [...kept, ...extra],
+        fontSize: existingSlot?.fontSize || "medium"
+      };
+    }
+
+if (type === "vertical_div") {
+      const count = Math.max(2, Number(existingSlot?.count) || 6);
+
+      // Tall 1 (Dividend, standard: 2 siffer, 24–96)
+      const d1Digits = [2, 3, 4].includes(Number(existingSlot?.d1Digits)) ? Number(existingSlot.d1Digits) : 2;
+      const d1Min = existingSlot?.d1Min !== undefined ? Math.max(10, Number(existingSlot.d1Min)) : 24;
+      const d1Max = existingSlot?.d1Max !== undefined ? Math.max(d1Min, Number(existingSlot.d1Max)) : 96;
+
+      // Tall 2 (Divisor, standard: 1 siffer, 2–8)
+      const d2Digits = [1, 2].includes(Number(existingSlot?.d2Digits)) ? Number(existingSlot.d2Digits) : 1;
+      const d2Min = existingSlot?.d2Min !== undefined ? Math.max(2, Number(existingSlot.d2Min)) : 2;
+      const d2Max = existingSlot?.d2Max !== undefined ? Math.max(d2Min, Number(existingSlot.d2Max)) : 8;
+
+      // Modus: "exact" (går opp), "remainder" (går opp med rest), "dec1" (1 desimal), "dec2" (2 desimaler)
+      const divResultMode = ["exact", "remainder", "dec1", "dec2"].includes(existingSlot?.divResultMode)
+        ? existingSlot.divResultMode
+        : "exact";
+
+      const checkDivMode = (a, b) => {
+        if (a < d1Min || a > d1Max || b < d2Min || b > d2Max) return false;
+        if (a < b) return false;
+        const rem = a % b;
+        if (divResultMode === "exact") {
+          return rem === 0;
+        }
+        if (divResultMode === "remainder") {
+          return rem !== 0;
+        }
+        if (divResultMode === "dec1") {
+          // Går opp med nøyaktig 1 desimal (ikke heltall, men (a*10) % b === 0)
+          return rem !== 0 && (a * 10) % b === 0;
+        }
+        if (divResultMode === "dec2") {
+          // Går opp med nøyaktig 2 desimaler (ikke 0 eller 1 desimal, men (a*100) % b === 0)
+          return rem !== 0 && (a * 10) % b !== 0 && (a * 100) % b === 0;
+        }
+        return true;
+      };
+
+      const kept = prevItems
+        .filter((it) => it && checkDivMode(Number(it.a), Number(it.b)))
+        .slice(0, count);
+
+      const needed = count - kept.length;
+      const extra = [];
+
+      for (let k = 0; k < needed; k++) {
+        let chosen = null;
+
+        for (let safety = 0; safety < 400; safety++) {
+          const b = randInt(d2Min, d2Max);
+
+          if (divResultMode === "exact") {
+            const minQ = Math.max(2, Math.ceil(d1Min / b));
+            const maxQ = Math.floor(d1Max / b);
+            if (minQ <= maxQ) {
+              const q = randInt(minQ, maxQ);
+              chosen = { a: b * q, b };
+              break;
+            }
+          } else if (divResultMode === "remainder") {
+            const candA = randInt(Math.max(d1Min, b + 1), d1Max);
+            if (candA >= d1Min && candA <= d1Max && candA % b !== 0) {
+              chosen = { a: candA, b };
+              break;
+            }
+          } else if (divResultMode === "dec1") {
+            // For å få nøyaktig 1 desimal må b kunne dele (a * 10), dvs. b må være delelig på 2 eller 5 (eller dele (q10 * b) / 10)
+            const minQ10 = Math.max(11, Math.ceil((d1Min * 10) / b));
+            const maxQ10 = Math.floor((d1Max * 10) / b);
+            if (minQ10 <= maxQ10) {
+              // Prøv å finne et q10 som ikke slutter på 0, der (b * q10) er delelig på 10
+              for (let t = 0; t < 40; t++) {
+                const q10 = randInt(minQ10, maxQ10);
+                if (q10 % 10 !== 0 && (b * q10) % 10 === 0) {
+                  const candA = (b * q10) / 10;
+                  if (candA >= d1Min && candA <= d1Max) {
+                    chosen = { a: candA, b };
+                    break;
+                  }
+                }
+              }
+              if (chosen) break;
+            }
+          } else if (divResultMode === "dec2") {
+            const minQ100 = Math.max(101, Math.ceil((d1Min * 100) / b));
+            const maxQ100 = Math.floor((d1Max * 100) / b);
+            if (minQ100 <= maxQ100) {
+              for (let t = 0; t < 60; t++) {
+                const q100 = randInt(minQ100, maxQ100);
+                if (q100 % 10 !== 0 && (b * q100) % 100 === 0) {
+                  const candA = (b * q100) / 100;
+                  if (candA >= d1Min && candA <= d1Max) {
+                    chosen = { a: candA, b };
+                    break;
+                  }
+                }
+              }
+              if (chosen) break;
+            }
+          }
+        }
+
+        // Reserve-generator hvis brukeren har valgt et snevert tallområde (f.eks. divisor uten 2/5-faktor for desimaler)
+        if (!chosen) {
+          if (divResultMode === "dec1") {
+            const niceB = [2, 4, 5, 8].find((x) => x >= d2Min && x <= d2Max) || 5;
+            const minQ10 = Math.max(11, Math.ceil((d1Min * 10) / niceB));
+            const maxQ10 = Math.floor((d1Max * 10) / niceB);
+            let a = d1Min;
+            for (let q10 = minQ10; q10 <= maxQ10; q10++) {
+              if (q10 % 10 !== 0 && (niceB * q10) % 10 === 0) {
+                a = (niceB * q10) / 10;
+                break;
+              }
+            }
+            chosen = { a, b: niceB };
+          } else if (divResultMode === "dec2") {
+            const niceB = [4, 8, 12, 16, 20, 25].find((x) => x >= d2Min && x <= d2Max) || 4;
+            const minQ100 = Math.max(101, Math.ceil((d1Min * 100) / niceB));
+            const maxQ100 = Math.floor((d1Max * 100) / niceB);
+            let a = d1Min;
+            for (let q100 = minQ100; q100 <= maxQ100; q100++) {
+              if (q100 % 10 !== 0 && (niceB * q100) % 100 === 0) {
+                a = (niceB * q100) / 100;
+                break;
+              }
+            }
+            chosen = { a, b: niceB };
+          } else {
+            chosen = { a: d1Min, b: d2Min };
+          }
+        }
+
+        extra.push(chosen);
+      }
+
+      return {
+        type: "vertical_div",
+        count,
+        d1Digits,
+        d1Min,
+        d1Max,
+        d2Digits,
+        d2Min,
+        d2Max,
+        divResultMode,
+        items: [...kept, ...extra],
+        fontSize: existingSlot?.fontSize || "medium"
+      };
+    }
+
+
     if (type === "equations") {
       const count = existingSlot?.count || 6;
       const opMode = existingSlot?.opMode || "mixed";
@@ -1866,8 +2113,10 @@ const ARITHMETIC_TYPES = ["horizontal_add", "horizontal_sub", "vertical_add", "v
       const controlsDiv = document.getElementById(`math-slot-controls-${idx}`);
       if (!typeSelect || !controlsDiv) return;
 
-      typeSelect.innerHTML = MATH_TASK_TYPES.map(
-        (t) => `<option value="${t.id}" ${t.id === slot.type ? "selected" : ""}>${t.label}</option>`
+typeSelect.innerHTML = MATH_TASK_TYPES.map((t) =>
+        t.divider
+          ? `<option disabled>${t.label}</option>`
+          : `<option value="${t.id}" ${t.id === slot.type ? "selected" : ""}>${t.label}</option>`
       ).join("");
 
       if (slot.type === "none") {
@@ -1887,6 +2136,9 @@ const limits = {
         sequences: [2, 12],
         number_words: [2, 12],
         even_odd: [2, 20],
+vertical_mult: [2, 16],
+division: [2, 18],
+vertical_div: [2, 12],
         equations: [2, 16]
       };
       const [minVal, maxVal] = limits[slot.type] || [2, 16];
@@ -1903,6 +2155,9 @@ const limits = {
         sequences: [1, 50],
         number_words: [1, 20],
         even_odd: [1, 50],
+vertical_mult: [12, 99],
+division: [2, 10],
+vertical_div: [24, 96],
         equations: [1, 15]
       };
 
@@ -1974,6 +2229,132 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
             </select>
           </div>
         `;
+
+} else if (slot.type === "vertical_mult") {
+     const f1Digits = slot.f1Digits || 2;
+     const f1Min = slot.f1Min !== undefined ? slot.f1Min : 12;
+     const f1Max = slot.f1Max !== undefined ? slot.f1Max : 99;
+
+     const f2Digits = slot.f2Digits || 1;
+     const f2Min = slot.f2Min !== undefined ? slot.f2Min : 2;
+     const f2Max = slot.f2Max !== undefined ? slot.f2Max : 9;
+
+     extraControls = `
+       <div style="width:100%; display:flex; flex-direction:column; gap:6px; background:rgba(15,23,42,0.35); padding:8px; border-radius:6px; border:1px solid rgba(148,163,184,0.2);">
+         <div class="inline-control">
+           <label>Faktor 1 (siffer):</label>
+           <select data-maction="vmult-f1-digits" data-mslot="${idx}">
+             <option value="1" ${f1Digits === 1 ? "selected" : ""}>1 siffer (2–9)</option>
+             <option value="2" ${f1Digits === 2 ? "selected" : ""}>2 siffer (10–99)</option>
+             <option value="3" ${f1Digits === 3 ? "selected" : ""}>3 siffer (100–999)</option>
+           </select>
+         </div>
+         <div class="inline-control">
+           <label>Faktor 1 (min – maks):</label>
+           <div style="display:flex; align-items:center; gap:4px;">
+             <input type="number" min="1" max="9999" value="${f1Min}" data-maction="vmult-f1-min" data-mslot="${idx}" style="width:62px;" />
+             <span>–</span>
+             <input type="number" min="1" max="9999" value="${f1Max}" data-maction="vmult-f1-max" data-mslot="${idx}" style="width:62px;" />
+           </div>
+         </div>
+       </div>
+
+       <div style="width:100%; display:flex; flex-direction:column; gap:6px; background:rgba(15,23,42,0.35); padding:8px; border-radius:6px; border:1px solid rgba(148,163,184,0.2);">
+         <div class="inline-control">
+           <label>Faktor 2 (siffer):</label>
+           <select data-maction="vmult-f2-digits" data-mslot="${idx}">
+             <option value="1" ${f2Digits === 1 ? "selected" : ""}>1 siffer (2–9)</option>
+             <option value="2" ${f2Digits === 2 ? "selected" : ""}>2 siffer (10–99)</option>
+             <option value="3" ${f2Digits === 3 ? "selected" : ""}>3 siffer (100–999)</option>
+           </select>
+         </div>
+         <div class="inline-control">
+           <label>Faktor 2 (min – maks):</label>
+           <div style="display:flex; align-items:center; gap:4px;">
+             <input type="number" min="1" max="9999" value="${f2Min}" data-maction="vmult-f2-min" data-mslot="${idx}" style="width:62px;" />
+             <span>–</span>
+             <input type="number" min="1" max="9999" value="${f2Max}" data-maction="vmult-f2-max" data-mslot="${idx}" style="width:62px;" />
+           </div>
+         </div>
+       </div>
+     `;
+
+
+} else if (slot.type === "division") {
+  const dMode = slot.divMode || "standard";
+  extraControls = `
+    <div class="inline-control">
+      <label>Oppgavetype:</label>
+      <select data-maction="div-mode" data-mslot="${idx}">
+        <option value="standard" ${dMode === "standard" ? "selected" : ""}>Standard (24 : 4 = ___)</option>
+        <option value="missing_dividend" ${dMode === "missing_dividend" ? "selected" : ""}>Mangler 1. tall (___ : 4 = 6)</option>
+        <option value="missing_divisor" ${dMode === "missing_divisor" ? "selected" : ""}>Mangler 2. tall (24 : ___ = 6)</option>
+        <option value="mixed" ${dMode === "mixed" ? "selected" : ""}>Blanding av alle tre</option>
+      </select>
+    </div>
+  `;
+
+
+} else if (slot.type === "vertical_div") {
+  const d1Digits = slot.d1Digits || 2;
+  const d1Min = slot.d1Min !== undefined ? slot.d1Min : 24;
+  const d1Max = slot.d1Max !== undefined ? slot.d1Max : 96;
+
+  const d2Digits = slot.d2Digits || 1;
+  const d2Min = slot.d2Min !== undefined ? slot.d2Min : 2;
+  const d2Max = slot.d2Max !== undefined ? slot.d2Max : 8;
+
+  const rMode = slot.divResultMode || "exact";
+
+  extraControls = `
+    <div class="inline-control">
+      <label>Svar / rest:</label>
+      <select data-maction="vdiv-result-mode" data-mslot="${idx}">
+        <option value="exact" ${rMode === "exact" ? "selected" : ""}>Går opp (heltall)</option>
+        <option value="remainder" ${rMode === "remainder" ? "selected" : ""}>Går opp med rest</option>
+        <option value="dec1" ${rMode === "dec1" ? "selected" : ""}>Går opp med 1 desimal</option>
+        <option value="dec2" ${rMode === "dec2" ? "selected" : ""}>Går opp med 2 desimaler</option>
+      </select>
+    </div>
+
+    <div style="width:100%; display:flex; flex-direction:column; gap:6px; background:rgba(15,23,42,0.35); padding:8px; border-radius:6px; border:1px solid rgba(148,163,184,0.2);">
+      <div class="inline-control">
+        <label>Tall 1 (siffer):</label>
+        <select data-maction="vdiv-d1-digits" data-mslot="${idx}">
+          <option value="2" ${d1Digits === 2 ? "selected" : ""}>2 siffer (10–99)</option>
+          <option value="3" ${d1Digits === 3 ? "selected" : ""}>3 siffer (100–999)</option>
+          <option value="4" ${d1Digits === 4 ? "selected" : ""}>4 siffer (1000–9999)</option>
+        </select>
+      </div>
+      <div class="inline-control">
+        <label>Tall 1 (min – maks):</label>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <input type="number" min="10" max="9999" value="${d1Min}" data-maction="vdiv-d1-min" data-mslot="${idx}" style="width:62px;" />
+          <span>–</span>
+          <input type="number" min="10" max="9999" value="${d1Max}" data-maction="vdiv-d1-max" data-mslot="${idx}" style="width:62px;" />
+        </div>
+      </div>
+    </div>
+
+    <div style="width:100%; display:flex; flex-direction:column; gap:6px; background:rgba(15,23,42,0.35); padding:8px; border-radius:6px; border:1px solid rgba(148,163,184,0.2);">
+      <div class="inline-control">
+        <label>Tall 2 / divisor (siffer):</label>
+        <select data-maction="vdiv-d2-digits" data-mslot="${idx}">
+          <option value="1" ${d2Digits === 1 ? "selected" : ""}>1 siffer (2–9)</option>
+          <option value="2" ${d2Digits === 2 ? "selected" : ""}>2 siffer (10–99)</option>
+        </select>
+      </div>
+      <div class="inline-control">
+        <label>Tall 2 (min – maks):</label>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <input type="number" min="2" max="99" value="${d2Min}" data-maction="vdiv-d2-min" data-mslot="${idx}" style="width:62px;" />
+          <span>–</span>
+          <input type="number" min="2" max="99" value="${d2Max}" data-maction="vdiv-d2-max" data-mslot="${idx}" style="width:62px;" />
+        </div>
+      </div>
+    </div>
+  `;
+
 
 } else if (slot.type === "equations") {
   const mode = slot.opMode || "mixed";
@@ -2068,21 +2449,25 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
         `;
       }
 
+const showGeneralRange = slot.type !== "vertical_mult" && slot.type !== "vertical_div";
+
       controlsDiv.innerHTML = `
         <div class="inline-control">
           <label>Antall (${minVal}–${maxVal}):</label>
           <input type="number" min="${minVal}" max="${maxVal}" value="${slot.count}" data-maction="math-count" data-mslot="${idx}" />
         </div>
-        <div class="inline-control">
-          <label>Tallområde (min – maks):</label>
-          <div style="display:flex; align-items:center; gap:4px;">
-            <input type="number" min="0" max="999" value="${curMin}" data-maction="math-min" data-mslot="${idx}" style="width:62px;" />
-            <span>–</span>
-            <input type="number" min="1" max="999" value="${curMax}" data-maction="math-max" data-mslot="${idx}" style="width:62px;" />
+        ${showGeneralRange ? `
+          <div class="inline-control">
+            <label>Tallområde (min – maks):</label>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <input type="number" min="0" max="999" value="${curMin}" data-maction="math-min" data-mslot="${idx}" style="width:62px;" />
+              <span>–</span>
+              <input type="number" min="1" max="999" value="${curMax}" data-maction="math-max" data-mslot="${idx}" style="width:62px;" />
+            </div>
           </div>
-        </div>
+        ` : ""}
         ${extraControls}
-<div class="inline-control">
+        <div class="inline-control">
           <label>Skriftstørrelse:</label>
           <select data-maction="math-slot-size" data-mslot="${idx}">${renderSizeOptions(slot.fontSize || currentTest.mathFontSize || "medium")}</select>
         </div>
@@ -2101,15 +2486,13 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
     });
   });
 
-  document.querySelector(".sidebar").addEventListener("input", (e) => {
+document.querySelector(".sidebar").addEventListener("input", (e) => {
     const maction = e.target.dataset.maction;
     if (!maction) return;
     const idx = Number(e.target.dataset.mslot);
     const slot = currentTest.mathSlots[idx];
 
-
-
-if (maction === "even-odd-target") {
+    if (maction === "even-odd-target") {
       slot.target = e.target.value;
       renderSheet();
       return;
@@ -2124,11 +2507,113 @@ if (maction === "even-odd-target") {
       renderSheet();
       return;
     }
-if (maction === "math-slot-size") {
+
+    if (maction === "math-slot-size") {
       slot.fontSize = e.target.value;
       renderSheet();
       return;
     }
+
+    if (maction === "vmult-f1-digits" || maction === "vmult-f2-digits") {
+      const digits = Number(e.target.value) || 1;
+      const defaultsByDigits = {
+        1: [2, 9],
+        2: [12, 99],
+        3: [100, 999]
+      };
+      const [dMin, dMax] = defaultsByDigits[digits] || [12, 99];
+
+      if (maction === "vmult-f1-digits") {
+        slot.f1Digits = digits;
+        slot.f1Min = dMin;
+        slot.f1Max = dMax;
+      } else {
+        slot.f2Digits = digits;
+        slot.f2Min = dMin;
+        slot.f2Max = dMax;
+      }
+
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("vertical_mult", slot);
+      renderAll();
+      return;
+    }
+
+    if (maction === "vmult-f1-min" || maction === "vmult-f1-max" || maction === "vmult-f2-min" || maction === "vmult-f2-max") {
+      if (e.target.value === "") return;
+      const val = Math.min(9999, Math.max(1, Number(e.target.value) || 1));
+
+      if (maction === "vmult-f1-min") slot.f1Min = val;
+      if (maction === "vmult-f1-max") slot.f1Max = val;
+      if (maction === "vmult-f2-min") slot.f2Min = val;
+      if (maction === "vmult-f2-max") slot.f2Max = val;
+
+      if (maction.startsWith("vmult-f1")) {
+        const maxD = String(slot.f1Max || val).length;
+        slot.f1Digits = Math.min(3, Math.max(1, maxD));
+      } else {
+        const maxD = String(slot.f2Max || val).length;
+        slot.f2Digits = Math.min(3, Math.max(1, maxD));
+      }
+
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("vertical_mult", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "div-mode") {
+      slot.divMode = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("division", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "vdiv-result-mode") {
+      slot.divResultMode = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("vertical_div", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "vdiv-d1-digits" || maction === "vdiv-d2-digits") {
+      const digits = Number(e.target.value) || 1;
+      if (maction === "vdiv-d1-digits") {
+        const defaultsD1 = { 2: [24, 96], 3: [120, 960], 4: [1200, 9600] };
+        const [mn, mx] = defaultsD1[digits] || [24, 96];
+        slot.d1Digits = digits;
+        slot.d1Min = mn;
+        slot.d1Max = mx;
+      } else {
+        const defaultsD2 = { 1: [2, 8], 2: [12, 25] };
+        const [mn, mx] = defaultsD2[digits] || [2, 8];
+        slot.d2Digits = digits;
+        slot.d2Min = mn;
+        slot.d2Max = mx;
+      }
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("vertical_div", slot);
+      renderAll();
+      return;
+    }
+
+    if (maction === "vdiv-d1-min" || maction === "vdiv-d1-max" || maction === "vdiv-d2-min" || maction === "vdiv-d2-max") {
+      if (e.target.value === "") return;
+      const val = Math.min(9999, Math.max(2, Number(e.target.value) || 2));
+
+      if (maction === "vdiv-d1-min") slot.d1Min = val;
+      if (maction === "vdiv-d1-max") slot.d1Max = val;
+      if (maction === "vdiv-d2-min") slot.d2Min = val;
+      if (maction === "vdiv-d2-max") slot.d2Max = val;
+
+      if (maction.startsWith("vdiv-d1")) {
+        slot.d1Digits = Math.min(4, Math.max(2, String(slot.d1Max || val).length));
+      } else {
+        slot.d2Digits = Math.min(2, Math.max(1, String(slot.d2Max || val).length));
+      }
+
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("vertical_div", slot);
+      renderSheet();
+      return;
+    }
+
     if (maction === "neighbor-count") {
       slot.neighborCount = Number(e.target.value) === 1 ? 1 : 2;
       if (slot.neighborCount === 1 && slot.givenPos === "middle") {
@@ -2139,8 +2624,7 @@ if (maction === "math-slot-size") {
       return;
     }
 
-if (maction === "rep-min-terms" || maction === "rep-max-terms") {
-      // Vent til brukeren er ferdig å skrive tallet hvis feltet er tomt
+    if (maction === "rep-min-terms" || maction === "rep-max-terms") {
       if (e.target.value === "") return;
 
       const val = Math.min(8, Math.max(2, Number(e.target.value) || 2));
@@ -2172,7 +2656,7 @@ if (maction === "rep-min-terms" || maction === "rep-max-terms") {
       return;
     }
 
-if (maction === "rep-include-answer") {
+    if (maction === "rep-include-answer") {
       slot.includeAnswer = e.target.value === "yes";
       renderSheet();
       return;
@@ -2185,7 +2669,7 @@ if (maction === "rep-include-answer") {
       return;
     }
 
-if (maction === "pv-mode") {
+    if (maction === "pv-mode") {
       const mode = e.target.dataset.pvmode;
       const order = ["tens", "ones", "both"];
       const current = Array.isArray(slot.pvModes) && slot.pvModes.length > 0 ? [...slot.pvModes] : ["tens", "ones"];
@@ -2195,7 +2679,7 @@ if (maction === "pv-mode") {
       } else {
         next = current.filter((m) => m !== mode);
         if (next.length === 0) {
-          e.target.checked = true; // Minst én oppgavetype må være valgt
+          e.target.checked = true;
           return;
         }
       }
@@ -2205,8 +2689,7 @@ if (maction === "pv-mode") {
       return;
     }
 
-
-if (maction === "seq-cells") {
+    if (maction === "seq-cells") {
       slot.cellCount = Math.min(8, Math.max(4, Number(e.target.value) || 5));
       currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
       renderSheet();
@@ -2219,17 +2702,19 @@ if (maction === "seq-cells") {
       renderSheet();
       return;
     }
-if (maction === "horiz-cols") {
+
+    if (maction === "horiz-cols") {
       slot.cols = Number(e.target.value) === 2 ? 2 : 3;
       renderSheet();
       return;
     }
-if (maction === "eq-opmode") {
-  slot.opMode = e.target.value;
-  currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
-  renderSheet();
-  return;
-}
+
+    if (maction === "eq-opmode") {
+      slot.opMode = e.target.value;
+      currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
+      renderSheet();
+      return;
+    }
 
     if (maction === "math-min") {
       slot.minNum = Math.max(0, Number(e.target.value) || 0);
@@ -2259,7 +2744,7 @@ if (maction === "eq-opmode") {
     const idx = Number(e.target.dataset.mslot);
     const slot = currentTest.mathSlots[idx];
 
-if (maction === "seq-cells") {
+    if (maction === "seq-cells") {
       slot.cellCount = Math.min(8, Math.max(4, Number(e.target.value) || 5));
       currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, slot);
       renderSheet();
@@ -2273,7 +2758,7 @@ if (maction === "seq-cells") {
       return;
     }
 
-if (maction === "regen-math-slot") {
+    if (maction === "regen-math-slot") {
       currentTest.mathSlots[idx] = createDefaultMathSlotData(slot.type, { ...slot, forceNew: true });
       renderSheet();
     }
@@ -2765,6 +3250,340 @@ if (slot.type === "repeated_add") {
                 const p1 = renderMultPart(b, pos === 1, idx, "b");
                 const p2 = renderMultPart(prod, pos === 2, idx, "c");
                 return `<div class="math-item">${p0} ${multDot} ${p1} = ${p2}</div>`;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "vertical_mult") {
+      // Gjør et tall + antall usynlige plass-forskyvninger (shift) om til likt justerte siffer-bokser
+      const renderAlignedDigits = (valStr, shift = 0) => {
+        const digitsHTML = String(valStr)
+          .split("")
+          .map((d) => `<span class="vmult-digit">${d}</span>`)
+          .join("");
+        const blanksHTML = Array.from({ length: shift }, () => `<span class="vmult-digit is-blank">0</span>`).join("");
+        return digitsHTML + blanksHTML;
+      };
+
+      const buildMultWork = (a, b) => {
+        const aDigits = String(a).split("").map(Number);
+        const bDigits = String(b).split("").map(Number).reverse();
+        const partialRows = [];
+        const allCarries = [];
+
+        bDigits.forEach((bDigit, shift) => {
+          let carry = 0;
+          const carriesThisRound = [];
+          for (let i = aDigits.length - 1; i >= 0; i--) {
+            const prod = aDigits[i] * bDigit + carry;
+            carry = Math.floor(prod / 10);
+            if (carry > 0 && i > 0) {
+              carriesThisRound.push(carry);
+            }
+          }
+          if (carriesThisRound.length > 0) {
+            allCarries.push(carriesThisRound);
+          }
+
+          partialRows.push({
+            baseStr: String(a * bDigit),
+            shift
+          });
+        });
+
+        return {
+          total: a * b,
+          partialRows,
+          allCarries,
+          isMultiDigitB: bDigits.length > 1
+        };
+      };
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Regn ut disse stykkene.</div>
+          <div class="vertical-mult-grid">
+            ${slot.items
+              .map((p) => {
+                const aNum = Number(p.a);
+                const bNum = Number(p.b);
+                const { total, partialRows, allCarries, isMultiDigitB } = buildMultWork(aNum, bNum);
+
+                const carryHTML =
+                  showAnswers && allCarries.length > 0
+                    ? `<div class="vmult-carries">${allCarries
+                        .map((round, rIdx) => {
+                          const isOld = rIdx < allCarries.length - 1;
+                          return round
+                            .map((c) => `<span class="vmult-carry ${isOld ? "is-crossed" : ""}">${c}</span>`)
+                            .join("");
+                        })
+                        .join("")}</div>`
+                    : `<div class="vmult-carries"></div>`;
+
+                let answerWorkHTML = "";
+                if (showAnswers) {
+                  if (!isMultiDigitB) {
+                    answerWorkHTML = `
+                      <div class="vmult-work-steps">
+                        <div class="vmult-ans-final">
+                          <span class="vmult-eq">=</span>
+                          <span class="vmult-digits">${renderAlignedDigits(total, 0)}</span>
+                        </div>
+                      </div>
+                    `;
+                  } else {
+                    const rowsHTML = partialRows
+                      .map((row, idx) => {
+                        const isLast = idx === partialRows.length - 1;
+                        return `
+                          <div class="vmult-partial-row ${isLast ? "has-plus" : ""}">
+                            ${isLast ? `<span class="vmult-plus">+</span>` : ""}
+                            <span class="vmult-digits">${renderAlignedDigits(row.baseStr, row.shift)}</span>
+                          </div>
+                        `;
+                      })
+                      .join("");
+
+                    answerWorkHTML = `
+                      <div class="vmult-work-steps">
+                        ${rowsHTML}
+                        <div class="vmult-ans-final">
+                          <span class="vmult-eq">=</span>
+                          <span class="vmult-digits">${renderAlignedDigits(total, 0)}</span>
+                        </div>
+                      </div>
+                    `;
+                  }
+                }
+
+const bLen = Math.min(3, Math.max(1, String(bNum).length));
+
+return `
+                  <div class="vertical-mult-problem">
+                    ${carryHTML}
+                    <div class="vmult-box">
+                      <div class="vmult-header">
+                        ${edNum(aNum)} <span class="mult-dot">·</span> ${edNum(bNum)}
+                      </div>
+                      <div class="vmult-work-area lines-${bLen} ${showAnswers ? "has-answer" : ""}">
+                        ${answerWorkHTML}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    if (slot.type === "division") {
+      const renderDivPart = (val, isBlank) => {
+        if (!isBlank) return edNum(val);
+        return `<span class="blank-box ${showAnswers ? "has-answer" : ""}">${showAnswers ? val : ""}</span>`;
+      };
+
+      return `
+        <div class="sheet-section rep-mult-task${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Divisjon.</div>
+          <div class="math-grid-3col">
+            ${slot.items
+              .map((it) => {
+                const a = Number(it.a);
+                const b = Number(it.b);
+                const q = it.quotient !== undefined ? Number(it.quotient) : Math.floor(a / b);
+                const pos = it.blankPos !== undefined ? Number(it.blankPos) : 2;
+                const p0 = renderDivPart(a, pos === 0);
+                const p1 = renderDivPart(b, pos === 1);
+                const p2 = renderDivPart(q, pos === 2);
+                return `<div class="math-item">${p0} : ${p1} = ${p2}</div>`;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "vertical_div") {
+      const rMode = slot.divResultMode || "exact";
+
+      // Beregn trinnvis norsk oppstilt divisjon
+      const buildDivisionSteps = (a, b, mode) => {
+        const aStr = String(a);
+        const aDigits = aStr.split("").map(Number);
+        const maxDec = mode === "dec1" ? 1 : mode === "dec2" ? 2 : 0;
+
+        const steps = [];
+        let cur = 0;
+        let idx = 0;
+        let qIntStr = "";
+        let started = false;
+
+        // Heltallsdel
+        while (idx < aDigits.length) {
+          cur = cur * 10 + aDigits[idx];
+          if (!started && cur < b && idx < aDigits.length - 1) {
+            idx++;
+            continue;
+          }
+          started = true;
+          const qDigit = Math.floor(cur / b);
+          const sub = qDigit * b;
+          const rem = cur - sub;
+          qIntStr += String(qDigit);
+
+          const hasNextInt = idx + 1 < aDigits.length;
+          const hasNextDec = !hasNextInt && maxDec > 0 && rem > 0;
+          let nextValStr = null;
+          let nextEndCol = idx;
+
+          if (hasNextInt) {
+            nextValStr = `${rem}${aDigits[idx + 1]}`;
+            nextEndCol = idx + 1;
+          } else if (hasNextDec) {
+            nextValStr = `${rem}0`;
+            nextEndCol = idx + 1;
+          } else {
+            nextValStr = String(rem);
+            nextEndCol = idx;
+          }
+
+          steps.push({
+            sub,
+            endCol: idx,
+            nextValStr,
+            nextEndCol,
+            isFinal: !hasNextInt && !hasNextDec
+          });
+
+          cur = rem;
+          idx++;
+        }
+
+        // Desimaldel (hvis mode === "dec1" eller "dec2")
+        let qDecStr = "";
+        let decCount = 0;
+        let colPos = aDigits.length;
+
+        while (decCount < maxDec && cur > 0) {
+          cur = cur * 10;
+          const qDigit = Math.floor(cur / b);
+          const sub = qDigit * b;
+          const rem = cur - sub;
+          qDecStr += String(qDigit);
+          decCount++;
+
+          const hasMoreDec = decCount < maxDec && rem > 0;
+          steps.push({
+            sub,
+            endCol: colPos,
+            nextValStr: hasMoreDec ? `${rem}0` : String(rem),
+            nextEndCol: hasMoreDec ? colPos + 1 : colPos,
+            isFinal: !hasMoreDec
+          });
+
+          cur = rem;
+          colPos++;
+        }
+
+        let answerFormatted = qIntStr || "0";
+        if (qDecStr.length > 0) {
+          answerFormatted += `,${qDecStr}`;
+        }
+
+        return {
+          answerFormatted,
+          steps,
+          totalCols: Math.max(aStr.length, colPos),
+          hasRemainder: mode === "remainder" && cur > 0
+        };
+      };
+
+      // Tegn ett tall høyrestilt til en bestemt kolonneindeks (0 = første siffer i dividenden)
+      const renderAlignedToCol = (valStr, endCol, totalCols, withMinus = false) => {
+        const str = String(valStr);
+        const startCol = endCol - str.length + 1;
+        const cells = [];
+
+        for (let c = 0; c < totalCols; c++) {
+          if (c === startCol - 1 && withMinus) {
+            cells.push(`<span class="vdiv-cell vdiv-minus">−</span>`);
+          } else if (c >= startCol && c <= endCol) {
+            cells.push(`<span class="vdiv-cell">${str[c - startCol]}</span>`);
+          } else {
+            cells.push(`<span class="vdiv-cell is-empty">0</span>`);
+          }
+        }
+        return cells.join("");
+      };
+
+      // Bruk 3 kolonner når stykkene er kompakte nok, ellers 2 kolonner
+      const maxD1Len = slot.items.reduce((m, it) => Math.max(m, String(it.a).length), 2);
+      const maxD2Len = slot.items.reduce((m, it) => Math.max(m, String(it.b).length), 1);
+      const useThreeCols =
+        rMode !== "dec2" &&
+        maxD1Len <= 3 &&
+        maxD2Len <= 2 &&
+        activeSize !== "xlarge";
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Regn ut disse stykkene.</div>
+          <div class="vertical-div-grid ${useThreeCols ? "cols-3" : "cols-2"}">
+            ${slot.items
+              .map((p) => {
+                const aNum = Number(p.a);
+                const bNum = Number(p.b);
+                const { answerFormatted, steps, totalCols, hasRemainder } = buildDivisionSteps(aNum, bNum, rMode);
+                const aDigits = String(aNum).split("");
+
+                // Topplinje: kun de faktiske sifrene i dividenden (ingen tomme plassholdere før ':')
+                const dividendCells = aDigits
+                  .map((d) => `<span class="vdiv-cell">${d}</span>`)
+                  .join("");
+
+                const stepsHTML = showAnswers
+                  ? steps
+                      .map(
+                        (st) => `
+                        <div class="vdiv-step-sub">
+                          ${renderAlignedToCol(st.sub, st.endCol, totalCols, true)}
+                        </div>
+                        <div class="vdiv-step-rem ${st.isFinal ? "is-final" : ""}">
+                          ${renderAlignedToCol(st.nextValStr, st.nextEndCol, totalCols, false)}
+                          ${st.isFinal && hasRemainder ? `<span class="vdiv-rest-label">i rest</span>` : ""}
+                        </div>
+                      `
+                      )
+                      .join("")
+                  : "";
+
+                // Høyde tilpasses antall steg (hvert steg er 2 linjer: subtraksjon + nedtrekking)
+                const stepCount = Math.min(5, Math.max(1, steps.length));
+
+                return `
+                  <div class="vertical-div-problem">
+                    <div class="vdiv-header">
+                      <span class="vdiv-dividend editable-num" contenteditable="true" inputmode="numeric">${dividendCells}</span>
+                      <span class="vdiv-colon">:</span>
+                      ${edNum(bNum)}
+                      <span class="vdiv-eq">=</span>
+                      ${
+                        showAnswers
+                          ? `<span class="vdiv-ans-final">${answerFormatted}</span>`
+                          : `<span class="vdiv-ans-placeholder"></span>`
+                      }
+                    </div>
+                    <div class="vdiv-work-area steps-${stepCount}">
+                      ${stepsHTML}
+                    </div>
+                  </div>
+                `;
               })
               .join("")}
           </div>
