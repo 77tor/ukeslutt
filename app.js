@@ -33,15 +33,17 @@ const MATH_TASK_TYPES = [
 
     { divider: true, label: "── Tall og mønster ──" },
 
+    { id: "double_half", label: "Dobling og halvering" },
+    { id: "even_odd", label: "Partall og oddetall" },
     { id: "repeated_add", label: "Gjentatt addisjon" },
     { id: "place_value", label: "Tiere og enere" },
-    { id: "equations", label: "Likhetstegn (Finn manglende tall)" },
     { id: "neighbors", label: "Nabotall" },
     { id: "sequences", label: "Tallrekker" },
+    { id: "equations", label: "Likhetstegn (Finn manglende tall)" },
     { id: "number_words", label: "Tallord til tall" },
     { id: "number_line", label: "Tallinje" },
     { id: "clock", label: "Klokka" },
-    { id: "even_odd", label: "Partall og oddetall" },
+    { id: "word_problems", label: "Tekstoppgaver" },
     { id: "units", label: "Målenheter" }
   ];
 
@@ -62,6 +64,8 @@ const MATH_TASK_LABELS = {
     number_line: "Tallinje",
     clock: "Klokka",
     units: "Målenheter",
+    word_problems: "Tekstoppgaver",
+    double_half: "Dobling og halvering",
     even_odd: "Partall/oddetall"
   };
 
@@ -1670,6 +1674,198 @@ if (type === "units") {
       };
     }
 
+if (type === "double_half") {
+      const diff = ["easy", "medium", "hard"].includes(existingSlot?.dhDifficulty)
+        ? existingSlot.dhDifficulty
+        : "easy";
+      const mode = ["mixed", "double", "half"].includes(existingSlot?.dhMode)
+        ? existingSlot.dhMode
+        : "mixed";
+      const useDecimals = Boolean(existingSlot?.dhDecimals);
+      const count = Math.min(16, Math.max(2, Number(existingSlot?.count) || 4));
+
+      const defaultRanges = {
+        easy: { min: 2, max: 20 },
+        medium: { min: 10, max: 100 },
+        hard: { min: 25, max: 500 }
+      };
+      const def = defaultRanges[diff];
+      const minVal = existingSlot?.min !== undefined ? Number(existingSlot.min) : def.min;
+      const maxVal = existingSlot?.max !== undefined ? Math.max(minVal + 1, Number(existingSlot.max)) : def.max;
+
+      const fmtNo = (n) => {
+        const rounded = Math.round(n * 1000) / 1000;
+        return String(rounded).replace(".", ",");
+      };
+
+      const computeAnswer = (num, op) => (op === "double" ? num * 2 : num / 2);
+
+      const generateItem = () => {
+        const op =
+          mode === "mixed"
+            ? Math.random() < 0.5
+              ? "double"
+              : "half"
+            : mode;
+
+        let num = minVal;
+
+        if (!useDecimals) {
+          // HELE TALL
+          if (diff === "easy") {
+            // Enkle tall: partall eller runde tiere/femmere
+            const candidates = [];
+            for (let n = Math.ceil(minVal); n <= Math.floor(maxVal); n++) {
+              if (op === "half" && n % 2 === 0) candidates.push(n);
+              if (op === "double" && (n <= 10 || n % 5 === 0 || n % 2 === 0)) candidates.push(n);
+            }
+            num = candidates.length > 0
+              ? candidates[Math.floor(Math.random() * candidates.length)]
+              : Math.max(2, Math.round((minVal + maxVal) / 2) * 2);
+          } else if (diff === "medium") {
+            if (op === "half") {
+              // Partall innenfor [minVal, maxVal]
+              const lo = Math.ceil(minVal / 2);
+              const hi = Math.floor(maxVal / 2);
+              num = hi >= lo ? (lo + Math.floor(Math.random() * (hi - lo + 1))) * 2 : Math.round(minVal);
+            } else {
+              num = Math.floor(minVal) + Math.floor(Math.random() * (Math.floor(maxVal) - Math.floor(minVal) + 1));
+            }
+          } else {
+            // Vanskelige hele tall (inkl. oddetall ved halvering -> ,5, eller større tall med tierovergang)
+            num = Math.floor(minVal) + Math.floor(Math.random() * (Math.floor(maxVal) - Math.floor(minVal) + 1));
+            if (op === "half" && num % 2 === 0 && maxVal - minVal >= 2) {
+              num = num + 1 <= maxVal ? num + 1 : num - 1;
+            }
+          }
+        } else {
+          // TALL MED DESIMALER
+          if (diff === "easy") {
+            // Enkle halve tall (f.eks. 1,5 - 2,5 - 4,5) eller rene tiendedeler uten tierovergang (f.eks. 1,2 - 2,4)
+            const step = op === "half" ? 0.2 : 0.5;
+            const lo = Math.ceil(minVal / step);
+            const hi = Math.floor(maxVal / step);
+            const pick = hi >= lo ? lo + Math.floor(Math.random() * (hi - lo + 1)) : lo;
+            num = Math.round(pick * step * 10) / 10;
+            if (Number.isInteger(num) && num + step <= maxVal) num = Math.round((num + step) * 10) / 10;
+          } else if (diff === "medium") {
+            // 1 desimal (tiendedeler)
+            const lo = Math.ceil(minVal * 10);
+            const hi = Math.floor(maxVal * 10);
+            let raw = (lo + Math.floor(Math.random() * Math.max(1, hi - lo + 1))) / 10;
+            if (Number.isInteger(raw) && raw + 0.5 <= maxVal) raw += 0.5;
+            num = Math.round(raw * 10) / 10;
+          } else {
+            // Vanskelige: 1 eller 2 desimaler (f.eks. 3,75 eller 14,7)
+            const scale = Math.random() < 0.5 ? 10 : 100;
+            const lo = Math.ceil(minVal * scale);
+            const hi = Math.floor(maxVal * scale);
+            let raw = (lo + Math.floor(Math.random() * Math.max(1, hi - lo + 1))) / scale;
+            if (Number.isInteger(raw) && raw + 0.25 <= maxVal) raw += 0.25;
+            num = Math.round(raw * 100) / 100;
+          }
+        }
+
+        const ans = computeAnswer(num, op);
+        return {
+          op,
+          num,
+          numStr: fmtNo(num),
+          ans,
+          ansStr: fmtNo(ans)
+        };
+      };
+
+      const kept = prevItems.slice(0, count);
+      const needed = Math.max(0, count - kept.length);
+      const generated = [];
+      const seen = new Set(kept.map((it) => `${it.op}:${it.numStr}`));
+
+      for (let i = 0; i < needed; i++) {
+        let candidate = generateItem();
+        let tries = 0;
+        while (seen.has(`${candidate.op}:${candidate.numStr}`) && tries < 25) {
+          candidate = generateItem();
+          tries++;
+        }
+        seen.add(`${candidate.op}:${candidate.numStr}`);
+        generated.push(candidate);
+      }
+
+      return {
+        type: "double_half",
+        count,
+        min: minVal,
+        max: maxVal,
+        dhDifficulty: diff,
+        dhMode: mode,
+        dhDecimals: useDecimals,
+        fontSize: existingSlot?.fontSize || "medium",
+        items: [...kept, ...generated]
+      };
+    }
+
+
+if (type === "word_problems") {
+      const bank = Array.isArray(window.tekstData) ? window.tekstData : [];
+      const level = ["all", "enkle", "middels", "vanskelige"].includes(existingSlot?.wpLevel)
+        ? existingSlot.wpLevel
+        : "all";
+      const op = ["all", "addisjon", "subtraksjon", "multiplikasjon", "divisjon"].includes(existingSlot?.wpOp)
+        ? existingSlot.wpOp
+        : "all";
+      const layout = ["line", "box"].includes(existingSlot?.wpLayout)
+        ? existingSlot.wpLayout
+        : "box";
+      const answerMode = ["text", "number"].includes(existingSlot?.wpAnswerMode)
+        ? existingSlot.wpAnswerMode
+        : "text";
+      const count = Math.min(8, Math.max(1, Number(existingSlot?.count) || 3));
+
+      const pool = bank.filter((q) => {
+        if (level !== "all" && q.niva !== level) return false;
+        if (op !== "all" && q.regneart !== op) return false;
+        return true;
+      });
+
+      const kept = prevItems
+        .filter((it) => {
+          if (level !== "all" && it.niva && it.niva !== level) return false;
+          if (op !== "all" && it.regneart && it.regneart !== op) return false;
+          return true;
+        })
+        .slice(0, count);
+
+      const usedIds = new Set(kept.map((it) => it.id).filter((id) => id !== undefined));
+      const available = pool.filter((q) => !usedIds.has(q.id));
+
+      for (let i = available.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [available[i], available[j]] = [available[j], available[i]];
+      }
+
+      const needed = Math.max(0, count - kept.length);
+      const picked = available.slice(0, needed).map((q) => ({
+        id: q.id,
+        niva: q.niva,
+        regneart: q.regneart,
+        oppgave: q.oppgave,
+        svar: String(q.svar),
+        svar_tekst: q.svar_tekst || String(q.svar)
+      }));
+
+      return {
+        type: "word_problems",
+        count,
+        wpLevel: level,
+        wpOp: op,
+        wpLayout: layout,
+        wpAnswerMode: answerMode,
+        fontSize: existingSlot?.fontSize || "medium",
+        items: [...kept, ...picked]
+      };
+    }
+
     if (type === "division") {
       const count = Math.max(2, Number(existingSlot?.count) || 6);
       // minNum / maxNum styrer divisor (gangetabellen, f.eks. 2–10)
@@ -2509,6 +2705,8 @@ const limits = {
         vertical_div: [2, 12],
         equations: [2, 16],
         units: [2, 16],
+        word_problems: [1, 8],
+        double_half: [2, 16],
         clock: [2, 12]
       };
 
@@ -2730,6 +2928,38 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
           ` : ""}
         `;
 
+} else if (slot.type === "double_half") {
+        const dhDiff = slot.dhDifficulty || "easy";
+        const dhMode = slot.dhMode || "mixed";
+        const dhDecimals = Boolean(slot.dhDecimals);
+
+        extraControls = `
+          <div class="inline-control">
+            <label>Vanskelighetsgrad:</label>
+            <select data-maction="dh-diff" data-mslot="${idx}">
+              <option value="easy" ${dhDiff === "easy" ? "selected" : ""}>Enkle</option>
+              <option value="medium" ${dhDiff === "medium" ? "selected" : ""}>Middels</option>
+              <option value="hard" ${dhDiff === "hard" ? "selected" : ""}>Vanskelige</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Oppgavetype:</label>
+            <select data-maction="dh-mode" data-mslot="${idx}">
+              <option value="mixed" ${dhMode === "mixed" ? "selected" : ""}>Blandet (dobling og halvering)</option>
+              <option value="double" ${dhMode === "double" ? "selected" : ""}>Kun dobling</option>
+              <option value="half" ${dhMode === "half" ? "selected" : ""}>Kun halvering</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Talltype:</label>
+            <select data-maction="dh-decimals" data-mslot="${idx}">
+              <option value="0" ${!dhDecimals ? "selected" : ""}>Hele tall</option>
+              <option value="1" ${dhDecimals ? "selected" : ""}>Tall med desimaler</option>
+            </select>
+          </div>
+        `;
+      
+
 } else if (slot.type === "units") {
         const uCat = slot.unitCategory || "length";
         const uDecimals = Boolean(slot.unitDecimals);
@@ -2929,6 +3159,50 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
           </div>
         `;
 
+} else if (slot.type === "word_problems") {
+        const wpLevel = slot.wpLevel || "all";
+        const wpOp = slot.wpOp || "all";
+        const wpLayout = slot.wpLayout || "box";
+        const wpAnswerMode = slot.wpAnswerMode || "text";
+
+        extraControls = `
+          <div class="inline-control">
+            <label>Nivå:</label>
+            <select data-maction="wp-level" data-mslot="${idx}">
+              <option value="all" ${wpLevel === "all" ? "selected" : ""}>Alle nivåer (blandet)</option>
+              <option value="enkle" ${wpLevel === "enkle" ? "selected" : ""}>Enkle</option>
+              <option value="middels" ${wpLevel === "middels" ? "selected" : ""}>Middels</option>
+              <option value="vanskelige" ${wpLevel === "vanskelige" ? "selected" : ""}>Vanskelige</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Regneart:</label>
+            <select data-maction="wp-op" data-mslot="${idx}">
+              <option value="all" ${wpOp === "all" ? "selected" : ""}>Alle regnearter (blandet)</option>
+              <option value="addisjon" ${wpOp === "addisjon" ? "selected" : ""}>Addisjon (+)</option>
+              <option value="subtraksjon" ${wpOp === "subtraksjon" ? "selected" : ""}>Subtraksjon (−)</option>
+              <option value="multiplikasjon" ${wpOp === "multiplikasjon" ? "selected" : ""}>Multiplikasjon (·)</option>
+              <option value="divisjon" ${wpOp === "divisjon" ? "selected" : ""}>Divisjon (:)</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Svarfelt:</label>
+            <select data-maction="wp-layout" data-mslot="${idx}">
+              <option value="box" ${wpLayout === "box" ? "selected" : ""}>Utregningsboks + svarstrek</option>
+              <option value="line" ${wpLayout === "line" ? "selected" : ""}>Kun svarstrek</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Fasit:</label>
+            <select data-maction="wp-answer-mode" data-mslot="${idx}">
+              <option value="text" ${wpAnswerMode === "text" ? "selected" : ""}>Tekstsetning</option>
+              <option value="number" ${wpAnswerMode === "number" ? "selected" : ""}>Kun tall</option>
+            </select>
+          </div>
+        `;
+      
+      
+
 } else if (slot.type === "sequences") {
         const cCount = slot.cellCount || 6;
         const dir = slot.direction || "both";
@@ -2995,12 +3269,13 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
         `;
       }
 
-      const showGeneralCount = slot.type !== "number_line";
-const showGeneralRange =
+  const showGeneralCount = slot.type !== "number_line";
+      const showGeneralRange =
         slot.type !== "vertical_mult" &&
         slot.type !== "vertical_div" &&
         slot.type !== "number_line" &&
         slot.type !== "units" &&
+        slot.type !== "word_problems" &&
         slot.type !== "clock";
 
       controlsDiv.innerHTML = `
@@ -3269,6 +3544,67 @@ document.querySelector(".sidebar").addEventListener("input", (e) => {
       renderSheet();
       return;
     }
+
+if (maction === "wp-level") {
+      slot.wpLevel = e.target.value;
+      slot.items = []; // Trekk nye oppgaver som matcher valgt nivå
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("word_problems", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "wp-op") {
+      slot.wpOp = e.target.value;
+      slot.items = []; // Trekk nye oppgaver som matcher valgt regneart
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("word_problems", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "wp-layout") {
+      slot.wpLayout = e.target.value;
+      renderSheet();
+      return;
+    }
+if (maction === "wp-answer-mode") {
+      slot.wpAnswerMode = e.target.value;
+      renderSheet();
+      return;
+    }
+
+if (maction === "dh-diff") {
+      slot.dhDifficulty = e.target.value;
+      const defaultRanges = {
+        easy: { min: 2, max: 20 },
+        medium: { min: 10, max: 100 },
+        hard: { min: 25, max: 500 }
+      };
+      const def = defaultRanges[slot.dhDifficulty] || defaultRanges.easy;
+      slot.min = def.min;
+      slot.max = def.max;
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("double_half", slot);
+      renderMathSidebarSlots();
+      renderSheet();
+      return;
+    }
+
+    if (maction === "dh-mode") {
+      slot.dhMode = e.target.value;
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("double_half", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "dh-decimals") {
+      slot.dhDecimals = e.target.value === "1";
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("double_half", slot);
+      renderSheet();
+      return;
+    }
+
 if (maction === "nl-lines" || maction === "nl-boxes") {
       if (e.target.value === "") return;
       if (maction === "nl-lines") {
@@ -4040,6 +4376,75 @@ return `
                   </div>
                 `;
               })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "double_half") {
+      const mode = slot.dhMode || "mixed";
+      const title =
+        mode === "double"
+          ? "Doble tallene."
+          : mode === "half"
+          ? "Halver tallene."
+          : "Doble eller halver tallene.";
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">${title}</div>
+          <div class="dh-grid">
+            ${(slot.items || [])
+              .map((it, itemIdx) => {
+                const label = it.op === "double" ? "Det dobbelte av" : "Halvparten av";
+                return `
+                  <div class="dh-row" data-dh-idx="${itemIdx}">
+                    <span class="dh-prompt">${label} <span class="dh-num-edit" contenteditable="true" data-dh-field="num">${it.numStr}</span> =</span>
+                    <span class="dh-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-dh-field="ans">${showAnswers ? it.ansStr : ""}</span>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "word_problems") {
+      const layout = slot.wpLayout || "box";
+      const answerMode = slot.wpAnswerMode || "text";
+      const getAnswerText = (it) =>
+        answerMode === "number" ? it.svar : it.svar_tekst || it.svar;
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Tekstoppgaver.</div>
+          <div class="wp-list">
+            ${(slot.items || [])
+              .map(
+                (it, itemIdx) => `
+                <div class="wp-item" data-wp-idx="${itemIdx}">
+                  <div class="wp-question-row">
+                    <span class="wp-num">${itemIdx + 1})</span>
+                    <span class="wp-text" contenteditable="true" data-wp-field="oppgave">${it.oppgave}</span>
+                  </div>
+                  ${
+                    layout === "box"
+                      ? `<div class="wp-work-box">
+                          <div class="wp-answer-row">
+                            <span class="wp-answer-label">Svar:</span>
+                            <span class="wp-answer-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-wp-field="svar">${showAnswers ? getAnswerText(it) : ""}</span>
+                          </div>
+                        </div>`
+                      : `<div class="wp-answer-row is-compact">
+                          <span class="wp-answer-label">Svar:</span>
+                          <span class="wp-answer-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-wp-field="svar">${showAnswers ? getAnswerText(it) : ""}</span>
+                        </div>`
+                  }
+                </div>
+              `
+              )
               .join("")}
           </div>
         </div>
@@ -5400,7 +5805,7 @@ sheetContainer.addEventListener("focusin", (e) => {
 
 
 sheetContainer.addEventListener("keydown", (e) => {
-    const confirmEl = e.target.closest('.editable-num, .unit-edit, .unit-blank, .clock-edit, .clock-digital-box, [data-bind="ordkjede-rute"], [data-bind="ordkjede"]');
+    const confirmEl = e.target.closest('.editable-num, .unit-edit, .unit-blank, .clock-edit, .clock-digital-box, .wp-answer-blank, .dh-num-edit, .dh-blank, [data-bind="ordkjede-rute"], [data-bind="ordkjede"]');
     if (!confirmEl) return;
     if (e.key === "Enter") {
       e.preventDefault();
@@ -5864,6 +6269,59 @@ const getMathSlotFromEl = (node) => {
       renderSheet();
       return;
     }
+
+// 13. Tekstoppgaver
+    if (el.dataset.wpField) {
+      const itemEl = el.closest("[data-wp-idx]");
+      const slot = getMathSlotFromEl(el);
+      const itemIdx = Number(itemEl?.dataset.wpIdx);
+      const item = slot?.items?.[itemIdx];
+      const field = el.dataset.wpField;
+      const raw = el.textContent.trim();
+
+      if (item && raw !== "") {
+        if (field === "oppgave") {
+          item.oppgave = raw;
+        } else if (field === "svar") {
+          if ((slot.wpAnswerMode || "text") === "number") {
+            item.svar = raw;
+          } else {
+            item.svar_tekst = raw;
+          }
+        }
+      }
+      renderSheet();
+      return;
+    }
+
+// 14. Dobling og halvering
+    if (el.dataset.dhField) {
+      const row = el.closest("[data-dh-idx]");
+      const slot = getMathSlotFromEl(el);
+      const itemIdx = Number(row?.dataset.dhIdx);
+      const item = slot?.items?.[itemIdx];
+      const field = el.dataset.dhField;
+      const raw = el.textContent.trim();
+
+      if (item && raw !== "") {
+        if (field === "ans") {
+          item.ansStr = raw;
+        } else if (field === "num") {
+          const parsed = parseFloat(raw.replace(/\s+/g, "").replace(",", "."));
+          if (!Number.isNaN(parsed)) {
+            const fmtNo = (n) => String(Math.round(n * 1000) / 1000).replace(".", ",");
+            item.num = parsed;
+            item.numStr = fmtNo(parsed);
+            item.ans = item.op === "double" ? parsed * 2 : parsed / 2;
+            item.ansStr = fmtNo(item.ans);
+          }
+        }
+      }
+      renderSheet();
+      return;
+    }
+
+
   });
 
   // Klikk på selve urskiven for å skrive inn nytt klokkeslett (f.eks. "14:30" eller "halv fire")

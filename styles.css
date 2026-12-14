@@ -524,6 +524,30 @@ body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-
 .unit-blank { display: inline-flex; align-items: flex-end; justify-content: center; min-width: calc(48px * var(--font-scale)); height: calc(22px * var(--font-scale)); border-bottom: 1.8px solid #000; font-weight: 700; line-height: 1; padding-bottom: 2px; box-sizing: border-box; }
 .unit-blank.answer-filled { color: #dc2626; }
 
+/* Tekstoppgaver */
+.wp-list { display: flex; flex-direction: column; gap: calc(9px * var(--font-scale)); margin-top: 6px; }
+.wp-item { display: flex; flex-direction: column; gap: calc(4px * var(--font-scale)); }
+.wp-question-row { display: flex; align-items: baseline; gap: 7px; font-size: calc(1.03rem * var(--font-scale)); line-height: 1.35; }
+.wp-num { font-weight: 700; white-space: nowrap; }
+.wp-text { outline: none; border-radius: 3px; }
+.wp-text:focus, .wp-answer-blank:focus { background: rgba(59, 130, 246, 0.12); outline: 1px dashed #3b82f6; }
+.wp-work-box { border: 1.5px solid #cbd5e1; border-radius: 6px; min-height: calc(38px * var(--font-scale)); padding: 4px 10px 6px; display: flex; flex-direction: column; justify-content: flex-end; margin-left: 20px; }
+.wp-answer-row { display: flex; align-items: center; justify-content: flex-start; gap: 8px; font-size: calc(1.02rem * var(--font-scale)); }
+.wp-answer-row.is-compact { margin-left: 20px; }
+.wp-answer-label { font-weight: 600; white-space: nowrap; }
+.wp-answer-blank { display: inline-flex; align-items: flex-end; justify-content: flex-start; min-width: calc(230px * var(--font-scale)); height: calc(22px * var(--font-scale)); border-bottom: 1.8px solid #000; font-weight: 700; line-height: 1; padding: 0 4px 2px; box-sizing: border-box; outline: none; }
+.wp-answer-blank.answer-filled { color: #dc2626; }
+
+
+/* Dobling og halvering */
+.dh-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(10px * var(--font-scale)) calc(28px * var(--font-scale)); margin-top: 8px; }
+.dh-row { display: flex; align-items: flex-end; gap: 6px; font-size: calc(1.06rem * var(--font-scale)); }
+.dh-prompt { white-space: nowrap; }
+.dh-num-edit { display: inline-block; font-weight: 700; min-width: 16px; padding: 0 2px; border-radius: 3px; outline: none; }
+.dh-num-edit:focus, .dh-blank:focus { background: rgba(59, 130, 246, 0.12); outline: 1px dashed #3b82f6; }
+.dh-blank { display: inline-flex; align-items: flex-end; justify-content: center; min-width: calc(64px * var(--font-scale)); height: calc(22px * var(--font-scale)); border-bottom: 1.8px solid #000; font-weight: 700; line-height: 1; padding: 0 4px 2px; box-sizing: border-box; outline: none; }
+.dh-blank.answer-filled { color: #dc2626; }
+
 /* 7. UTSKRIFTSREGLER */
 @page { size: A4; margin: 0; }
 @media print {
