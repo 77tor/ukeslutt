@@ -44,6 +44,8 @@ const MATH_TASK_TYPES = [
     { id: "number_line", label: "Tallinje" },
     { id: "clock", label: "Klokka" },
     { id: "word_problems", label: "Tekstoppgaver" },
+    { id: "shapes", label: "Former og figurer" },
+    { id: "rounding", label: "Avrunding" },
     { id: "units", label: "Målenheter" }
   ];
 
@@ -66,6 +68,8 @@ const MATH_TASK_LABELS = {
     units: "Målenheter",
     word_problems: "Tekstoppgaver",
     double_half: "Dobling og halvering",
+    shapes: "Former og figurer",
+    rounding: "Avrunding",
     even_odd: "Partall/oddetall"
   };
 
@@ -1498,6 +1502,229 @@ items.push({
         clockPeriod,
         fontSize: existingSlot?.fontSize || "medium",
         items
+      };
+    }
+
+if (type === "shapes") {
+      const bank = window.formData || {};
+      const subType = ["count_scene", "dot_grid", "odd_one_out", "name_shapes"].includes(existingSlot?.shSubType)
+        ? existingSlot.shSubType
+        : "count_scene";
+      const dimMode = ["2d", "3d", "mixed"].includes(existingSlot?.shDimMode)
+        ? existingSlot.shDimMode
+        : "2d";
+
+      const defaultCounts = { count_scene: 1, dot_grid: 1, odd_one_out: 3, name_shapes: 6 };
+      const count = existingSlot?.shSubType === subType && existingSlot?.count
+        ? Number(existingSlot.count)
+        : defaultCounts[subType];
+
+      const makeTally = (n) => {
+        const groups = Math.floor(n / 5);
+        const rem = n % 5;
+        return [...Array(groups).fill("卌"), "|".repeat(rem)].filter(Boolean).join(" ");
+      };
+
+      if (subType === "count_scene") {
+        const scenes = Array.isArray(bank.scenes) ? bank.scenes : [];
+        const prevId = prevItems[0]?.id;
+        const candidates = scenes.filter((s) => s.id !== prevId);
+        const pool = candidates.length ? candidates : scenes;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+
+        return {
+          type: "shapes",
+          count: 1,
+          shSubType: subType,
+          shDimMode: dimMode,
+          fontSize: existingSlot?.fontSize || "medium",
+          items: picked
+            ? [{
+                ...picked,
+                tallies: {
+                  sirkel: makeTally(picked.counts.sirkel),
+                  trekant: makeTally(picked.counts.trekant),
+                  firkant: makeTally(picked.counts.firkant)
+                }
+              }]
+            : []
+        };
+      }
+
+      if (subType === "dot_grid") {
+        const grids = Array.isArray(bank.dotGrids) ? bank.dotGrids : [];
+        const prevId = prevItems[0]?.id;
+        const candidates = grids.filter((g) => g.id !== prevId);
+        const pool = candidates.length ? candidates : grids;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+
+        return {
+          type: "shapes",
+          count: 1,
+          shSubType: subType,
+          shDimMode: dimMode,
+          fontSize: existingSlot?.fontSize || "medium",
+          items: picked ? [picked] : []
+        };
+      }
+
+      if (subType === "odd_one_out") {
+        const rowsPool = Array.isArray(bank.oddOneOut) ? bank.oddOneOut : [];
+        const wanted = Math.min(5, Math.max(2, count));
+        const shuffled = [...rowsPool].sort(() => Math.random() - 0.5).slice(0, wanted);
+        const randomizedRows = shuffled.map((r) => {
+          const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+          return {
+            rule: r.rule,
+            svgs: order.map((idx) => r.svgs[idx]),
+            oddIndex: order.indexOf(r.oddIndex)
+          };
+        });
+
+        return {
+          type: "shapes",
+          count: wanted,
+          shSubType: subType,
+          shDimMode: dimMode,
+          fontSize: existingSlot?.fontSize || "medium",
+          items: randomizedRows
+        };
+      }
+
+      // subType === "name_shapes"
+      const list2D = Array.isArray(bank.shapes2D) ? bank.shapes2D : [];
+      const list3D = Array.isArray(bank.shapes3D) ? bank.shapes3D : [];
+      const pool = dimMode === "3d" ? list3D : dimMode === "mixed" ? [...list2D, ...list3D] : list2D;
+      const wanted = Math.min(9, Math.max(3, count));
+      const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, wanted);
+
+      return {
+        type: "shapes",
+        count: wanted,
+        shSubType: subType,
+        shDimMode: dimMode,
+        fontSize: existingSlot?.fontSize || "medium",
+        items: picked
+      };
+    }
+
+if (type === "rounding") {
+      const mode = ["round_only", "calc_add", "calc_sub", "calc_mixed"].includes(existingSlot?.rndMode)
+        ? existingSlot.rndMode
+        : "round_only";
+      let target = ["nearest_1", "nearest_10", "nearest_100"].includes(existingSlot?.rndTarget)
+        ? existingSlot.rndTarget
+        : "nearest_10";
+      let digits = ["2", "3", "4", "decimal"].includes(existingSlot?.rndDigits)
+        ? existingSlot.rndDigits
+        : "2";
+
+      // Sikre fornuftig kombinasjon mellom "avrund til" og "talltype"
+      if (target === "nearest_1" && digits !== "decimal") {
+        digits = "decimal";
+      } else if (target !== "nearest_1" && digits === "decimal") {
+        digits = target === "nearest_100" ? "3" : "2";
+      }
+
+      const defaultCount = mode === "round_only" ? 6 : 4;
+      const count = Math.min(16, Math.max(2, Number(existingSlot?.count) || defaultCount));
+
+      const fmtNo = (n) => {
+        const rounded = Math.round(n * 1000) / 1000;
+        return String(rounded).replace(".", ",");
+      };
+
+      const roundToTarget = (num, tgt) => {
+        const step = tgt === "nearest_100" ? 100 : tgt === "nearest_10" ? 10 : 1;
+        return Math.round(num / step) * step;
+      };
+
+      const randomNumber = () => {
+        if (digits === "decimal") {
+          // 1 eller 2 desimaler mellom 1,1 og 49,9 (unngår rene heltall)
+          const whole = 1 + Math.floor(Math.random() * 48);
+          const tenths = 1 + Math.floor(Math.random() * 9);
+          const hundredths = Math.random() < 0.35 ? Math.floor(Math.random() * 10) : 0;
+          return Math.round((whole + tenths / 10 + hundredths / 100) * 100) / 100;
+        }
+        const min = digits === "4" ? 1001 : digits === "3" ? 101 : 11;
+        const max = digits === "4" ? 9999 : digits === "3" ? 999 : 99;
+        let n = min + Math.floor(Math.random() * (max - min + 1));
+        // Unngå at tallet allerede slutter på 0 (eller 00 for hundrer) så eleven faktisk må avrunde
+        const mod = target === "nearest_100" ? 100 : 10;
+        if (n % mod === 0) {
+          n = n + 3 <= max ? n + 3 : n - 3;
+        }
+        return n;
+      };
+
+      const generateItem = () => {
+        if (mode === "round_only") {
+          const a = randomNumber();
+          const rA = roundToTarget(a, target);
+          return {
+            kind: "round_only",
+            a,
+            aStr: fmtNo(a),
+            rAStr: fmtNo(rA)
+          };
+        }
+
+        const op =
+          mode === "calc_mixed"
+            ? Math.random() < 0.5
+              ? "+"
+              : "−"
+            : mode === "calc_sub"
+            ? "−"
+            : "+";
+
+        let a = randomNumber();
+        let b = randomNumber();
+        if (op === "−" && roundToTarget(a, target) < roundToTarget(b, target)) {
+          [a, b] = [b, a];
+        }
+        const rA = roundToTarget(a, target);
+        const rB = roundToTarget(b, target);
+        const ans = op === "+" ? rA + rB : rA - rB;
+
+        return {
+          kind: "calc",
+          op,
+          a,
+          b,
+          aStr: fmtNo(a),
+          bStr: fmtNo(b),
+          rAStr: fmtNo(rA),
+          rBStr: fmtNo(rB),
+          ansStr: fmtNo(ans)
+        };
+      };
+
+      const kept = prevItems.slice(0, count);
+      const needed = Math.max(0, count - kept.length);
+      const generated = [];
+      const seen = new Set(kept.map((it) => `${it.kind}:${it.op || ""}:${it.aStr}:${it.bStr || ""}`));
+
+      for (let i = 0; i < needed; i++) {
+        let candidate = generateItem();
+        let tries = 0;
+        while (seen.has(`${candidate.kind}:${candidate.op || ""}:${candidate.aStr}:${candidate.bStr || ""}`) && tries < 25) {
+          candidate = generateItem();
+          tries++;
+        }
+        seen.add(`${candidate.kind}:${candidate.op || ""}:${candidate.aStr}:${candidate.bStr || ""}`);
+        generated.push(candidate);
+      }
+
+      return {
+        type: "rounding",
+        count,
+        rndMode: mode,
+        rndTarget: target,
+        rndDigits: digits,
+        fontSize: existingSlot?.fontSize || "medium",
+        items: [...kept, ...generated]
       };
     }
 
@@ -3201,6 +3428,86 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
           </div>
         `;
       
+} else if (slot.type === "rounding") {
+        const rndMode = slot.rndMode || "round_only";
+        const rndTarget = slot.rndTarget || "nearest_10";
+        const rndDigits = slot.rndDigits || "2";
+
+        extraControls = `
+          <div class="inline-control">
+            <label>Oppgavetype:</label>
+            <select data-maction="rnd-mode" data-mslot="${idx}">
+              <option value="round_only" ${rndMode === "round_only" ? "selected" : ""}>Avrunding av tall</option>
+              <option value="calc_add" ${rndMode === "calc_add" ? "selected" : ""}>Avrund og regn ut (pluss)</option>
+              <option value="calc_sub" ${rndMode === "calc_sub" ? "selected" : ""}>Avrund og regn ut (minus)</option>
+              <option value="calc_mixed" ${rndMode === "calc_mixed" ? "selected" : ""}>Avrund og regn ut (pluss og minus)</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Avrund til:</label>
+            <select data-maction="rnd-target" data-mslot="${idx}">
+              <option value="nearest_1" ${rndTarget === "nearest_1" ? "selected" : ""}>Nærmeste hele tall (desimal)</option>
+              <option value="nearest_10" ${rndTarget === "nearest_10" ? "selected" : ""}>Nærmeste tier (10-er)</option>
+              <option value="nearest_100" ${rndTarget === "nearest_100" ? "selected" : ""}>Nærmeste hundrer (100-drer)</option>
+            </select>
+          </div>
+          <div class="inline-control">
+            <label>Tallstørrelse:</label>
+            <select data-maction="rnd-digits" data-mslot="${idx}">
+              <option value="2" ${rndDigits === "2" ? "selected" : ""}>2-sifrede tall</option>
+              <option value="3" ${rndDigits === "3" ? "selected" : ""}>3-sifrede tall</option>
+              <option value="4" ${rndDigits === "4" ? "selected" : ""}>4-sifrede tall</option>
+              <option value="decimal" ${rndDigits === "decimal" ? "selected" : ""}>Desimaltall</option>
+            </select>
+          </div>
+        `;
+      
+
+} else if (slot.type === "shapes") {
+        const shSubType = slot.shSubType || "count_scene";
+        const shDimMode = slot.shDimMode || "2d";
+
+        extraControls = `
+          <div class="inline-control">
+            <label>Oppgavetype:</label>
+            <select data-maction="sh-subtype" data-mslot="${idx}">
+              <option value="count_scene" ${shSubType === "count_scene" ? "selected" : ""}>Tell former i bilde (tabell)</option>
+              <option value="dot_grid" ${shSubType === "dot_grid" ? "selected" : ""}>Tell former på prikkeark</option>
+              <option value="odd_one_out" ${shSubType === "odd_one_out" ? "selected" : ""}>Hvilken figur skal ut?</option>
+              <option value="name_shapes" ${shSubType === "name_shapes" ? "selected" : ""}>Hva heter figurene?</option>
+            </select>
+          </div>
+${
+            shSubType === "name_shapes"
+              ? `<div class="inline-control">
+                  <label>Figurtyper:</label>
+                  <select data-maction="sh-dim" data-mslot="${idx}">
+                    <option value="2d" ${shDimMode === "2d" ? "selected" : ""}>Plane figurer (2D)</option>
+                    <option value="3d" ${shDimMode === "3d" ? "selected" : ""}>Romfigurer (3D)</option>
+                    <option value="mixed" ${shDimMode === "mixed" ? "selected" : ""}>Blandet (2D og 3D)</option>
+                  </select>
+                </div>
+                <div class="inline-control">
+                  <button type="button" class="btn-secondary" data-maction="sh-pick-modal" data-mslot="${idx}" style="width: 100%; margin-top: 4px;">
+                    🖼️ Velg figurer selv (${(slot.items || []).length} valgt)
+                  </button>
+                </div>`
+              : ""
+          }
+          ${
+            shSubType === "odd_one_out" || shSubType === "name_shapes"
+              ? `<div class="inline-control">
+                  <label>Antall (${shSubType === "odd_one_out" ? "2–5" : "3–9"}):</label>
+                  <input type="number" data-maction="sh-count" data-mslot="${idx}"
+                    min="${shSubType === "odd_one_out" ? 2 : 3}"
+                    max="${shSubType === "odd_one_out" ? 5 : 9}"
+                    value="${slot.count || (shSubType === "odd_one_out" ? 3 : 6)}" />
+                </div>`
+              : ""
+          }
+        `;
+      
+
       
 
 } else if (slot.type === "sequences") {
@@ -3269,14 +3576,16 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
         `;
       }
 
-  const showGeneralCount = slot.type !== "number_line";
-      const showGeneralRange =
+const showGeneralCount = slot.type !== "number_line" && slot.type !== "shapes";
+const showGeneralRange =
         slot.type !== "vertical_mult" &&
         slot.type !== "vertical_div" &&
         slot.type !== "number_line" &&
         slot.type !== "units" &&
         slot.type !== "word_problems" &&
-        slot.type !== "clock";
+        slot.type !== "clock" &&
+        slot.type !== "shapes" &&
+        slot.type !== "rounding";
 
       controlsDiv.innerHTML = `
         ${showGeneralCount ? `
@@ -3306,6 +3615,7 @@ if (ARITHMETIC_TYPES.includes(slot.type)) {
 
     setupSlotAccordions();
   }
+
 
   document.querySelectorAll(".math-slot-type-select").forEach((sel) => {
     sel.addEventListener("change", (e) => {
@@ -3544,6 +3854,10 @@ document.querySelector(".sidebar").addEventListener("input", (e) => {
       renderSheet();
       return;
     }
+if (maction === "sh-pick-modal") {
+      openShapePickerModal(idx);
+      return;
+    }
 
 if (maction === "wp-level") {
       slot.wpLevel = e.target.value;
@@ -3601,6 +3915,73 @@ if (maction === "dh-diff") {
       slot.dhDecimals = e.target.value === "1";
       slot.items = [];
       currentTest.mathSlots[idx] = createDefaultMathSlotData("double_half", slot);
+      renderSheet();
+      return;
+    }
+if (maction === "rnd-mode") {
+      const prevMode = slot.rndMode || "round_only";
+      slot.rndMode = e.target.value;
+      if (prevMode === "round_only" && slot.rndMode !== "round_only" && slot.count === 6) {
+        slot.count = 4;
+      } else if (prevMode !== "round_only" && slot.rndMode === "round_only" && slot.count === 4) {
+        slot.count = 6;
+      }
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("rounding", slot);
+      renderMathSidebarSlots();
+      renderSheet();
+      return;
+    }
+
+    if (maction === "rnd-target") {
+      slot.rndTarget = e.target.value;
+      if (slot.rndTarget === "nearest_1") {
+        slot.rndDigits = "decimal";
+      } else if (slot.rndDigits === "decimal") {
+        slot.rndDigits = slot.rndTarget === "nearest_100" ? "3" : "2";
+      }
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("rounding", slot);
+      renderMathSidebarSlots();
+      renderSheet();
+      return;
+    }
+
+    if (maction === "rnd-digits") {
+      slot.rndDigits = e.target.value;
+      if (slot.rndDigits === "decimal") {
+        slot.rndTarget = "nearest_1";
+      } else if (slot.rndTarget === "nearest_1") {
+        slot.rndTarget = "nearest_10";
+      }
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("rounding", slot);
+      renderMathSidebarSlots();
+      renderSheet();
+      return;
+    }
+
+if (maction === "sh-subtype") {
+      slot.shSubType = e.target.value;
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("shapes", slot);
+      renderMathSidebarSlots();
+      renderSheet();
+      return;
+    }
+
+    if (maction === "sh-dim") {
+      slot.shDimMode = e.target.value;
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("shapes", slot);
+      renderSheet();
+      return;
+    }
+
+    if (maction === "sh-count") {
+      slot.count = Number(e.target.value);
+      slot.items = [];
+      currentTest.mathSlots[idx] = createDefaultMathSlotData("shapes", slot);
       renderSheet();
       return;
     }
@@ -3763,6 +4144,133 @@ if (maction === "unit-category") {
       renderSheet();
     }
   });
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest('[data-maction="sh-pick-modal"]');
+  if (!btn) return;
+  e.preventDefault();
+  const slotIdx = Number(btn.dataset.mslot);
+  if (!Number.isNaN(slotIdx)) {
+    openShapePickerModal(slotIdx);
+  }
+});
+
+let activeShapePickerSlotIdx = null;
+let tempSelectedShapeNames = new Set();
+
+function openShapePickerModal(slotIdx) {
+  const slot = currentTest.mathSlots[slotIdx];
+  const modal = document.getElementById("shapePickerModal");
+  const body = document.getElementById("shModalBody");
+  if (!slot || !modal || !body) return;
+
+  activeShapePickerSlotIdx = slotIdx;
+  tempSelectedShapeNames = new Set((slot.items || []).map((it) => it.name));
+
+  const bank = window.formData || {};
+  const list2D = Array.isArray(bank.shapes2D) ? bank.shapes2D : [];
+  const list3D = Array.isArray(bank.shapes3D) ? bank.shapes3D : [];
+
+  const renderGroup = (title, list) => {
+    if (!list.length) return "";
+    return `
+      <div class="sh-modal-group">
+        <h4>${title}</h4>
+        <div class="sh-modal-grid">
+          ${list
+            .map((item) => {
+              const checked = tempSelectedShapeNames.has(item.name);
+              const thumb = item.img
+                ? `<img src="${item.img}" alt="${item.name}" />`
+                : `<svg viewBox="0 0 94 70">${item.svg || ""}</svg>`;
+              return `
+                <label class="sh-pick-card ${checked ? "is-selected" : ""}">
+                  <input type="checkbox" value="${item.name}" ${checked ? "checked" : ""} />
+                  <div class="sh-pick-thumb">${thumb}</div>
+                  <span class="sh-pick-label">${item.name}</span>
+                </label>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+    `;
+  };
+
+  body.innerHTML =
+    renderGroup("Plane figurer (2D)", list2D) +
+    renderGroup("Romfigurer (3D)", list3D);
+
+  updateShapePickerCount();
+  modal.hidden = false;
+}
+
+function updateShapePickerCount() {
+  const countEl = document.getElementById("shModalCount");
+  if (countEl) {
+    countEl.textContent = `${tempSelectedShapeNames.size} valgt`;
+  }
+}
+
+function closeShapePickerModal() {
+  const modal = document.getElementById("shapePickerModal");
+  if (modal) modal.hidden = true;
+  activeShapePickerSlotIdx = null;
+}
+
+document.getElementById("shModalBody")?.addEventListener("change", (e) => {
+  const cb = e.target.closest('input[type="checkbox"]');
+  if (!cb) return;
+  const card = cb.closest(".sh-pick-card");
+  if (cb.checked) {
+    tempSelectedShapeNames.add(cb.value);
+    card?.classList.add("is-selected");
+  } else {
+    tempSelectedShapeNames.delete(cb.value);
+    card?.classList.remove("is-selected");
+  }
+  updateShapePickerCount();
+});
+
+document.getElementById("shModalSelectAll")?.addEventListener("click", () => {
+  document.querySelectorAll('#shModalBody input[type="checkbox"]').forEach((cb) => {
+    cb.checked = true;
+    tempSelectedShapeNames.add(cb.value);
+    cb.closest(".sh-pick-card")?.classList.add("is-selected");
+  });
+  updateShapePickerCount();
+});
+
+document.getElementById("shModalClear")?.addEventListener("click", () => {
+  document.querySelectorAll('#shModalBody input[type="checkbox"]').forEach((cb) => {
+    cb.checked = false;
+    cb.closest(".sh-pick-card")?.classList.remove("is-selected");
+  });
+  tempSelectedShapeNames.clear();
+  updateShapePickerCount();
+});
+
+document.getElementById("shModalSave")?.addEventListener("click", () => {
+  if (activeShapePickerSlotIdx === null) return;
+  const slot = currentTest.mathSlots[activeShapePickerSlotIdx];
+  const bank = window.formData || {};
+  const allShapes = [...(bank.shapes2D || []), ...(bank.shapes3D || [])];
+  const chosen = allShapes.filter((s) => tempSelectedShapeNames.has(s.name));
+
+  if (slot && chosen.length > 0) {
+    slot.items = chosen.map((s) => ({ ...s }));
+    slot.count = chosen.length;
+    renderMathSidebarSlots();
+    renderSheet();
+  }
+  closeShapePickerModal();
+});
+
+document.getElementById("shModalClose")?.addEventListener("click", closeShapePickerModal);
+document.getElementById("shModalCancel")?.addEventListener("click", closeShapePickerModal);
+document.getElementById("shapePickerModal")?.addEventListener("click", (e) => {
+  if (e.target.id === "shapePickerModal") closeShapePickerModal();
+});
 
 
 // Hjelpefunksjon for å dele opp en ordkjede til fasit (f.eks. "tobåtlese" -> "to | båt | lese")
@@ -4405,6 +4913,231 @@ if (slot.type === "double_half") {
                   </div>
                 `;
               })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "rounding") {
+      const mode = slot.rndMode || "round_only";
+      const target = slot.rndTarget || "nearest_10";
+      const targetLabel =
+        target === "nearest_1"
+          ? "nærmeste hele tall"
+          : target === "nearest_100"
+          ? "nærmeste hundrer"
+          : "nærmeste tier";
+
+      const title =
+        mode === "round_only"
+          ? `Avrund tallene til ${targetLabel}.`
+          : `Avrund til ${targetLabel} og regn ut.`;
+
+      if (mode === "round_only") {
+        return `
+          <div class="sheet-section${taskSizeClass}">
+            <div class="section-title" contenteditable="true">${title}</div>
+            <div class="rnd-grid">
+              ${(slot.items || [])
+                .map(
+                  (it, itemIdx) => `
+                <div class="rnd-row" data-rnd-idx="${itemIdx}">
+                  <span class="rnd-num-edit" contenteditable="true" data-rnd-field="a">${it.aStr}</span>
+                  <span>≈</span>
+                  <span class="rnd-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-rnd-field="ans">${showAnswers ? it.rAStr : ""}</span>
+                </div>
+              `
+                )
+                .join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">${title}</div>
+          <div class="rnd-calc-grid">
+            ${(slot.items || [])
+              .map(
+                (it, itemIdx) => `
+              <div class="rnd-calc-row" data-rnd-idx="${itemIdx}">
+                <span class="rnd-num-edit" contenteditable="true" data-rnd-field="a">${it.aStr}</span>
+                <span>${it.op}</span>
+                <span class="rnd-num-edit" contenteditable="true" data-rnd-field="b">${it.bStr}</span>
+                <span>≈</span>
+                <span class="rnd-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-rnd-field="ra">${showAnswers ? it.rAStr : ""}</span>
+                <span>${it.op}</span>
+                <span class="rnd-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-rnd-field="rb">${showAnswers ? it.rBStr : ""}</span>
+                <span>=</span>
+                <span class="rnd-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-rnd-field="ans">${showAnswers ? it.ansStr : ""}</span>
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+if (slot.type === "shapes") {
+      const subType = slot.shSubType || "count_scene";
+
+      // 1) Tell former i sammensatt bilde (med tabell for Tellestreker og Antall)
+      if (subType === "count_scene") {
+        const item = slot.items?.[0];
+        if (!item) return "";
+        const rows = [
+          {
+            label: "Sirkel",
+            icon: `<svg viewBox="0 0 24 24" class="sh-mini-icon"><circle cx="12" cy="12" r="9" fill="#d9f99d" stroke="#1e293b" stroke-width="1.8"/></svg>`,
+            tally: item.tallies.sirkel,
+            ans: item.counts.sirkel
+          },
+          {
+            label: "Trekant",
+            icon: `<svg viewBox="0 0 24 24" class="sh-mini-icon"><polygon points="12,3 3,20 21,20" fill="#d9f99d" stroke="#1e293b" stroke-width="1.8"/></svg>`,
+            tally: item.tallies.trekant,
+            ans: item.counts.trekant
+          },
+          {
+            label: "Firkant",
+            icon: `<svg viewBox="0 0 24 24" class="sh-mini-icon"><rect x="4" y="4" width="16" height="16" fill="#d9f99d" stroke="#1e293b" stroke-width="1.8"/></svg>`,
+            tally: item.tallies.firkant,
+            ans: item.counts.firkant
+          }
+        ];
+
+        return `
+          <div class="sheet-section${taskSizeClass}">
+            <div class="section-title" contenteditable="true">Hvor mange trekanter, firkanter og sirkler er det på bildet?</div>
+            <div class="sh-scene-wrap">
+              <div class="sh-scene-box">${item.svg}</div>
+              <table class="sh-tally-table">
+                <thead>
+                  <tr>
+                    <th>Form</th>
+                    <th>Tellestreker</th>
+                    <th>Antall</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows
+                    .map(
+                      (r) => `
+                    <tr>
+                      <td class="sh-form-cell">${r.icon}<span>${r.label}</span></td>
+                      <td class="${showAnswers ? "answer-filled" : ""}">${showAnswers ? r.tally : ""}</td>
+                      <td class="sh-count-cell ${showAnswers ? "answer-filled" : ""}">${showAnswers ? r.ans : ""}</td>
+                    </tr>
+                  `
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // 2) Tell former på prikkeark
+      if (subType === "dot_grid") {
+        const item = slot.items?.[0];
+        if (!item) return "";
+        const cols = 15;
+        const rows = 7;
+        const step = 18;
+        const pad = 14;
+        const w = (cols - 1) * step + pad * 2;
+        const h = (rows - 1) * step + pad * 2;
+
+        let dots = "";
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            dots += `<circle cx="${pad + c * step}" cy="${pad + r * step}" r="2.1" fill="#475569"/>`;
+          }
+        }
+        const segs = item.lines
+          .map(
+            ([c1, r1, c2, r2]) =>
+              `<line x1="${pad + c1 * step}" y1="${pad + r1 * step}" x2="${pad + c2 * step}" y2="${pad + r2 * step}" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>`
+          )
+          .join("");
+
+        return `
+          <div class="sheet-section${taskSizeClass}">
+            <div class="section-title" contenteditable="true">Hvor mange figurer finner du av hver form?</div>
+            <div class="sh-dot-board">
+              <svg viewBox="0 0 ${w} ${h}" class="sh-dot-svg">${dots}${segs}</svg>
+            </div>
+            <div class="sh-dot-answers">
+              <div class="sh-dot-ans-item">
+                <svg viewBox="0 0 24 24" class="sh-mini-icon"><polygon points="12,3 3,20 21,20" fill="#d9f99d" stroke="#1e293b" stroke-width="1.8"/></svg>
+                <span>Trekanter</span>
+                <span class="sh-blank ${showAnswers ? "answer-filled" : ""}">${showAnswers ? item.counts.trekanter : ""}</span>
+              </div>
+              <div class="sh-dot-ans-item">
+                <svg viewBox="0 0 24 24" class="sh-mini-icon"><rect x="4" y="4" width="16" height="16" fill="#d9f99d" stroke="#1e293b" stroke-width="1.8"/></svg>
+                <span>Kvadrater</span>
+                <span class="sh-blank ${showAnswers ? "answer-filled" : ""}">${showAnswers ? item.counts.kvadrater : ""}</span>
+              </div>
+              <div class="sh-dot-ans-item">
+                <svg viewBox="0 0 24 28" class="sh-mini-icon tall"><rect x="5" y="2" width="14" height="24" fill="#d9f99d" stroke="#1e293b" stroke-width="1.8"/></svg>
+                <span>Rektangler</span>
+                <span class="sh-blank ${showAnswers ? "answer-filled" : ""}">${showAnswers ? item.counts.rektangler : ""}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 3) Hvilken figur skal ut?
+      if (subType === "odd_one_out") {
+        return `
+          <div class="sheet-section${taskSizeClass}">
+            <div class="section-title" contenteditable="true">Hvilken figur skal ut? Sett ring rundt.</div>
+            <div class="sh-odd-list">
+              ${(slot.items || [])
+                .map(
+                  (row) => `
+                <div class="sh-odd-row">
+                  ${row.svgs
+                    .map(
+                      (svgInner, sIdx) => `
+                    <div class="sh-odd-cell ${showAnswers && sIdx === row.oddIndex ? "is-odd-answer" : ""}">
+                      <svg viewBox="0 0 90 66" class="sh-odd-svg">${svgInner}</svg>
+                    </div>
+                  `
+                    )
+                    .join("")}
+                </div>
+              `
+                )
+                .join("")}
+            </div>
+          </div>
+        `;
+      }
+
+// 4) Hva heter figurene?
+      return `
+        <div class="sheet-section${taskSizeClass}">
+          <div class="section-title" contenteditable="true">Hva heter figurene?</div>
+          <div class="sh-name-grid">
+            ${(slot.items || [])
+              .map(
+                (it, itemIdx) => `
+              <div class="sh-name-card" data-sh-idx="${itemIdx}">
+                ${
+                  it.img
+                    ? `<img src="${it.img}" alt="${it.name}" class="sh-name-img" />`
+                    : `<svg viewBox="0 0 94 70" class="sh-name-svg">${it.svg || ""}</svg>`
+                }
+                <span class="sh-name-blank ${showAnswers ? "answer-filled" : ""}" contenteditable="true" data-sh-field="name">${showAnswers ? it.name : ""}</span>
+              </div>
+            `
+              )
               .join("")}
           </div>
         </div>
@@ -5805,7 +6538,7 @@ sheetContainer.addEventListener("focusin", (e) => {
 
 
 sheetContainer.addEventListener("keydown", (e) => {
-    const confirmEl = e.target.closest('.editable-num, .unit-edit, .unit-blank, .clock-edit, .clock-digital-box, .wp-answer-blank, .dh-num-edit, .dh-blank, [data-bind="ordkjede-rute"], [data-bind="ordkjede"]');
+    const confirmEl = e.target.closest('.editable-num, .unit-edit, .unit-blank, .clock-edit, .clock-digital-box, .wp-answer-blank, .dh-num-edit, .dh-blank, .sh-name-blank, .rnd-num-edit, .rnd-blank, [data-bind="ordkjede-rute"], [data-bind="ordkjede"]');
     if (!confirmEl) return;
     if (e.key === "Enter") {
       e.preventDefault();
@@ -6321,7 +7054,50 @@ const getMathSlotFromEl = (node) => {
       return;
     }
 
+// 16. Avrunding
+    if (el.dataset.rndField) {
+      const row = el.closest("[data-rnd-idx]");
+      const slot = getMathSlotFromEl(el);
+      const itemIdx = Number(row?.dataset.rndIdx);
+      const item = slot?.items?.[itemIdx];
+      const field = el.dataset.rndField;
+      const raw = el.textContent.trim();
 
+      if (item && raw !== "") {
+        const fmtNo = (n) => String(Math.round(n * 1000) / 1000).replace(".", ",");
+        const step = slot.rndTarget === "nearest_100" ? 100 : slot.rndTarget === "nearest_10" ? 10 : 1;
+        const roundVal = (n) => Math.round(n / step) * step;
+
+        if (field === "ans") {
+          if (item.kind === "round_only") item.rAStr = raw;
+          else item.ansStr = raw;
+        } else if (field === "ra") {
+          item.rAStr = raw;
+        } else if (field === "rb") {
+          item.rBStr = raw;
+        } else if (field === "a" || field === "b") {
+          const parsed = parseFloat(raw.replace(/\s+/g, "").replace(",", "."));
+          if (!Number.isNaN(parsed)) {
+            if (field === "a") {
+              item.a = parsed;
+              item.aStr = fmtNo(parsed);
+            } else {
+              item.b = parsed;
+              item.bStr = fmtNo(parsed);
+            }
+            const rA = roundVal(item.a);
+            item.rAStr = fmtNo(rA);
+            if (item.kind === "calc") {
+              const rB = roundVal(item.b);
+              item.rBStr = fmtNo(rB);
+              item.ansStr = fmtNo(item.op === "+" ? rA + rB : rA - rB);
+            }
+          }
+        }
+      }
+      renderSheet();
+      return;
+    }
   });
 
   // Klikk på selve urskiven for å skrive inn nytt klokkeslett (f.eks. "14:30" eller "halv fire")
